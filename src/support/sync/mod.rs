@@ -24,13 +24,13 @@ cfg_if! {
 unsafe impl RawMutex for InnerSpinLock {
   const INIT: InnerSpinLock = InnerSpinLock(AtomicBool::new(false));
 
-  type GuardMarker = GuardSend;
+  type Guard = GuardSend;
 
   #[inline]
-  fn lock(&self) {
+  fn lock(&self) -> Self::Guard {
     loop {
       if !self.0.swap(true, Ordering::Acquire) {
-        return;
+        return GuardSend::new();
       }
       while self.0.load(Ordering::Relaxed) {
         spin_loop();
@@ -39,12 +39,24 @@ unsafe impl RawMutex for InnerSpinLock {
   }
 
   #[inline]
-  fn try_lock(&self) -> bool {
-    !self.0.load(Ordering::Relaxed) && !self.0.swap(true, Ordering::Acquire)
+  fn try_lock(&self) -> Option<Self::Guard> {
+    self
+      .0
+      .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+      .ok()
+      .map(|_| GuardSend::new())
   }
 
   #[inline]
-  unsafe fn unlock(&self) {
+  unsafe fn unlock(
+    &self,
+    _guard: Self::Guard
+  ) {
     self.0.store(false, Ordering::Release);
+  }
+
+  #[inline]
+  fn is_locked(&self) -> bool {
+    self.0.load(Ordering::Relaxed)
   }
 }

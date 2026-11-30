@@ -20,6 +20,7 @@ use_futex_lock = []
 
 [dependencies]
 allocator-api2 = { version = "0.4", default-features = false, features = ["alloc"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 atomic_refcell = "0.1"
 bnum = { version = "0.14", default-features = false, features = ["numtraits"] }
 bstr = { version = "1.12", default-features = false }
@@ -36,8 +37,11 @@ icu_time = "2.4"
 libm = "0.2"
 lock_api = "0.4"
 num-traits = { version = "0.2", default-features = false, features = ["i128"] }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac", "sha2"] }
 rbitset = "1"
 scudo = "0.1"
+sha-crypt = { version = "0.6", default-features = false }
 smallvec = { version = "1.15", default-features = false, features = ["const_new", "const_generics"] }
 strum = { version = "0.28", default-features = false, features = ["derive"] }
 strum_macros = "0.28"
+zeroize = { version = "1.9", default-features = false, features = ["derive"] }

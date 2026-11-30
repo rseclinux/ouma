@@ -1,4 +1,5 @@
 pub mod assert;
+pub mod crypt;
 pub mod ctype;
 pub mod errno;
 pub mod inttypes;

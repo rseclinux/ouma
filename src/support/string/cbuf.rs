@@ -10,6 +10,11 @@ impl<'a> CBufWriter<'a> {
   pub fn new(buf: &'a mut [u8]) -> Self {
     Self { buf, pos: 0 }
   }
+
+  #[inline]
+  pub fn get_written(&self) -> usize {
+    self.pos
+  }
 }
 
 impl<'a> Write for CBufWriter<'a> {

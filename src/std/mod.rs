@@ -7,6 +7,7 @@ pub mod langinfo;
 pub mod locale;
 pub mod nl_types;
 pub mod search;
+pub mod stdbit;
 pub mod stdio;
 pub mod stdlib;
 pub mod string;

@@ -32,6 +32,7 @@ icu_time = "2.4"
 libm = "0.2"
 lock_api = "0.5"
 num-traits = { version = "0.2", default-features = false, features = ["i128"] }
+paste = "1.0.15"
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac", "sha2"] }
 rbitset = "1"
 scudo = "0.1"

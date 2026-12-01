@@ -383,14 +383,14 @@ pub trait FloatBits: Float {
 
 macro_rules! impl_float_repr {
   (
-        $float:ty,
-        $storage:ty,
-        $exp_len:expr,
-        $mantissa_len:expr,
-        $fractional_len:expr,
-        $decimal_dig:expr,
-        $bytes_repr_size:expr
-    ) => {
+    $float:ty,
+    $storage:ty,
+    $exp_len:expr,
+    $mantissa_len:expr,
+    $fractional_len:expr,
+    $decimal_dig:expr,
+    $bytes_repr_size:expr
+  ) => {
     impl Float for $float {
       type ArrayType = [u8; $bytes_repr_size];
 

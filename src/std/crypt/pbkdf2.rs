@@ -1,5 +1,9 @@
 use {
-  super::{FORBIDDEN_SALT_CHARS, MAX_PASSWORD_LEN, base64::StandardBase64},
+  super::{
+    CRYPT_MAX_PASSPHASE_SIZE,
+    FORBIDDEN_SALT_CHARS,
+    base64::StandardBase64
+  },
   crate::{std::errno, support::string::cbuf::CBufWriter, types::c_int},
   core::{fmt::Write, str},
   pbkdf2::{
@@ -63,10 +67,12 @@ fn inner_pbkdf2crypt_rn<'a, P: PbkdfCrypt>(
   phrase: &[u8],
   setting: &[u8],
   output: &'a mut [u8]
-) -> Result<&'a [u8], c_int> {
+) -> Result<&'a mut [u8], c_int> {
   let mode_bytestr = P::get_byte_ident();
 
-  if phrase.len() > MAX_PASSWORD_LEN || !setting.starts_with(mode_bytestr) {
+  if phrase.len() > CRYPT_MAX_PASSPHASE_SIZE ||
+    !setting.starts_with(mode_bytestr)
+  {
     return Err(errno::EINVAL);
   }
 
@@ -103,9 +109,16 @@ fn inner_pbkdf2crypt_rn<'a, P: PbkdfCrypt>(
   let mut pw = [0u8; 128];
   let hashed = &mut pw[..P::BASE64_STRING_SIZE];
 
-  for (c, b) in hashed.chunks_mut(6).zip(hash.chunks_exact(4)) {
-    let v = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+  for (c, b) in
+    hashed.chunks_mut(4).zip(hash[..P::BASE64_STRING_SIZE * 6 / 8].chunks(3))
+  {
+    let mut v = 0u32;
+    for &x in b {
+      v = (v << 8) | x as u32;
+    }
+    v <<= (3 - b.len()) * 2;
     StandardBase64::encode(c, v)?;
+    c.reverse();
   }
 
   let m = P::get_pretty_name();
@@ -185,7 +198,7 @@ pub fn pbkdf2sha256crypt_rn<'a>(
   phrase: &[u8],
   setting: &[u8],
   output: &'a mut [u8]
-) -> Result<&'a [u8], c_int> {
+) -> Result<&'a mut [u8], c_int> {
   inner_pbkdf2crypt_rn::<Pbkdf2SHA256>(phrase, setting, output)
 }
 
@@ -194,6 +207,6 @@ pub fn pbkdf2sha512crypt_rn<'a>(
   phrase: &[u8],
   setting: &[u8],
   output: &'a mut [u8]
-) -> Result<&'a [u8], c_int> {
+) -> Result<&'a mut [u8], c_int> {
   inner_pbkdf2crypt_rn::<Pbkdf2SHA512>(phrase, setting, output)
 }

@@ -144,15 +144,12 @@ pub extern "C" fn rs_wmemset(
   c: wchar_t,
   n: size_t
 ) -> *mut wchar_t {
-  let mut s1 = s;
-  let mut i = 0;
-  while i < n {
-    unsafe {
-      *s1 = c;
-      s1 = s1.offset(1);
-    }
-    i += 1;
+  if n == 0 || s.is_null() {
+    return s;
   }
+
+  let sl = unsafe { slice::from_raw_parts_mut(s, n) };
+  sl.fill(c);
   s
 }
 

@@ -172,15 +172,12 @@ pub extern "C" fn rs_memset(
   c: c_int,
   n: size_t
 ) -> *mut c_void {
-  let mut s1: *mut c_char = s as *mut c_char;
-  let mut i = 0;
-  while i < n {
-    unsafe {
-      *s1 = c as c_char;
-      s1 = s1.offset(1);
-    }
-    i += 1;
+  if n == 0 || s.is_null() {
+    return s;
   }
+
+  let sl = unsafe { slice::from_raw_parts_mut(s as *mut u8, n) };
+  sl.fill(c as u8);
   s
 }
 
@@ -190,8 +187,18 @@ pub extern "C" fn rs_memset_explicit(
   c: c_int,
   n: size_t
 ) -> *mut c_void {
-  rs_memset(s, c, n);
-  core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+  if n == 0 || s.is_null() {
+    return s;
+  }
+
+  let sl = unsafe { slice::from_raw_parts_mut(s as *mut u8, n) };
+  for b in sl.iter_mut() {
+    unsafe {
+      ptr::write_volatile(b, c as u8);
+    };
+    // paranoia
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+  }
   s
 }
 

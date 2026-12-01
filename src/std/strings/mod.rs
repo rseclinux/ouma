@@ -12,8 +12,10 @@ use {
   core::{
     cmp::Ordering,
     ffi::{self, c_void},
+    slice,
     str
-  }
+  },
+  zeroize::Zeroize
 };
 
 #[unsafe(no_mangle)]
@@ -39,7 +41,12 @@ pub extern "C" fn rs_bzero(
   p: *mut c_void,
   n: size_t
 ) {
-  string::rs_memset(p, 0, n);
+  if n == 0 || p.is_null() {
+    return;
+  }
+
+  let sl = unsafe { slice::from_raw_parts_mut(p as *mut u8, n) };
+  sl.fill(0);
 }
 
 #[unsafe(no_mangle)]
@@ -47,8 +54,16 @@ pub extern "C" fn rs_explicit_bzero(
   p: *mut c_void,
   n: size_t
 ) {
-  string::rs_memset(p, 0, n);
+  if n == 0 || p.is_null() {
+    return;
+  }
 
+  let sl = unsafe { slice::from_raw_parts_mut(p as *mut u8, n) };
+
+  sl.fill(!1);
+  core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+
+  sl.zeroize();
   core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 }
 

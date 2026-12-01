@@ -28,6 +28,7 @@ pub mod argon2;
 pub mod base64;
 pub mod pbkdf2;
 pub mod sha;
+pub mod yescrypt;
 
 const FORBIDDEN_SALT_CHARS: &[char] =
   &['*', '!', ',', ':', ';', '\\', ' ', '\n', '\r'];
@@ -62,7 +63,7 @@ impl crypt_data {
   }
 }
 
-const SCHEMES: [HashingScheme; 8] = [
+const SCHEMES: [HashingScheme; 9] = [
   HashingScheme { name: b"$5$", func: sha::sha256crypt_rn },
   HashingScheme { name: b"$6$", func: sha::sha512crypt_rn },
   HashingScheme {
@@ -76,7 +77,8 @@ const SCHEMES: [HashingScheme; 8] = [
   HashingScheme { name: b"$argon2$", func: argon2::argon2crypt_rn },
   HashingScheme { name: b"$argon2d$", func: argon2::argon2dcrypt_rn },
   HashingScheme { name: b"$argon2i$", func: argon2::argon2icrypt_rn },
-  HashingScheme { name: b"$argon2id$", func: argon2::argon2idcrypt_rn }
+  HashingScheme { name: b"$argon2id$", func: argon2::argon2idcrypt_rn },
+  HashingScheme { name: b"$y$", func: yescrypt::yescrypt_rn }
 ];
 
 #[thread_local]

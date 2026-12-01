@@ -1,10 +1,7 @@
 use {
-  super::{
-    CRYPT_MAX_PASSPHASE_SIZE,
-    FORBIDDEN_SALT_CHARS,
-    base64::StandardBase64
-  },
+  super::{CRYPT_MAX_PASSPHASE_SIZE, FORBIDDEN_SALT_CHARS},
   crate::{std::errno, support::string::cbuf::CBufWriter, types::c_int},
+  base64ct::{Base64Unpadded, Encoding},
   core::{fmt::Write, str},
   pbkdf2::{
     pbkdf2_hmac,
@@ -106,20 +103,15 @@ fn inner_pbkdf2crypt_rn<'a, P: PbkdfCrypt>(
 
   P::crypt(phrase, salt.as_bytes(), rounds, hash);
 
-  let mut pw = [0u8; 128];
-  let hashed = &mut pw[..P::BASE64_STRING_SIZE];
+  let mut buffer = [0u8; 128];
 
-  for (c, b) in
-    hashed.chunks_mut(4).zip(hash[..P::BASE64_STRING_SIZE * 6 / 8].chunks(3))
-  {
-    let mut v = 0u32;
-    for &x in b {
-      v = (v << 8) | x as u32;
-    }
-    v <<= (3 - b.len()) * 2;
-    StandardBase64::encode(c, v)?;
-    c.reverse();
-  }
+  let Ok(hashed) =
+    Base64Unpadded::encode(hash, &mut buffer[..P::BASE64_STRING_SIZE])
+  else {
+    block.zeroize();
+    buffer.zeroize();
+    return Err(errno::EINVAL);
+  };
 
   let m = P::get_pretty_name();
 
@@ -134,23 +126,21 @@ fn inner_pbkdf2crypt_rn<'a, P: PbkdfCrypt>(
     1;
   if output.len() < reqsz {
     block.zeroize();
-    pw.zeroize();
+    buffer.zeroize();
     return Err(errno::ERANGE);
   }
 
   let mut writer = CBufWriter::new(output);
 
-  if write!(&mut writer, "${m}${iterations}${salt}${}\0", hashed.escape_ascii())
-    .is_err()
-  {
+  if write!(&mut writer, "${m}${iterations}${salt}${hashed}\0").is_err() {
     output.zeroize();
     block.zeroize();
-    pw.zeroize();
+    buffer.zeroize();
     return Err(errno::EINVAL);
   }
 
   block.zeroize();
-  pw.zeroize();
+  buffer.zeroize();
 
   let written = writer.get_written();
 
@@ -171,7 +161,7 @@ impl PbkdfCrypt for Pbkdf2SHA256 {
   }
 
   const MODE: Pbkdf2Mode = Pbkdf2Mode::SHA256;
-  const BLOCK_SIZE_IN_BYTES: usize = 64;
+  const BLOCK_SIZE_IN_BYTES: usize = 32;
   const BASE64_STRING_SIZE: usize = 43;
 }
 
@@ -189,7 +179,7 @@ impl PbkdfCrypt for Pbkdf2SHA512 {
   }
 
   const MODE: Pbkdf2Mode = Pbkdf2Mode::SHA512;
-  const BLOCK_SIZE_IN_BYTES: usize = 128;
+  const BLOCK_SIZE_IN_BYTES: usize = 64;
   const BASE64_STRING_SIZE: usize = 86;
 }
 

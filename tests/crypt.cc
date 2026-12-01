@@ -856,6 +856,80 @@ TEST(crypt_r, examples)
              "$MolSraZGeQx6O1sbJNN4kcQ8kS7BVMgdRMBaZnEEZfVaioJQ9MWojZF83N6/vM"
              "8cJKgfmQEL9hJvEGA+PpilPA");
 
+  // yescrypt
+  TEST_CRYPT("",
+             "$y$j9T$ektH0c9sVQSUwg6D0oISC0",
+             "$w.DVwd8dyy/P5LCiwIHYerVXTxW4azl1qMDk99.EH64");
+  TEST_CRYPT("a",
+             "$y$j9T$7cRJbOm7HwM2jKpHemuLz/",
+             "$2SbPFTj9BShvZxiKr.blY0RGaI.YZ1jc2jJzS6f0XiC");
+  TEST_CRYPT("irpk2IYe",
+             "$y$j9T$t2Lf6eIPQ64",
+             "$hXCSK0J5NlPMugjy4fgSqb872Jtr4v4qT69GoJ36IV6");
+  TEST_CRYPT("tRRbWYmzdRxQdJRd",
+             "$y$j9T$gYpA5ZASt3zAhF3CmHF4P1",
+             "$MHtk3.FINtw8Zu7lGEmeU1uKD.LKO/lQkGlKhbh0vv3");
+  TEST_CRYPT("OqZVFzI4bocLh53MaUEYn14aqZgEHkS5QJNvEaCecKBGOeyUaLbRT5Zg4NAkzRn"
+             "ou",
+             "$y$j9T$71ENmQbHiw8M78vs8jf5QoR298J87qc2sqitUCLYBz1",
+             "$Nz.wabPAG1SOV74BwEe0DbPGFQUHMrwG//WNUs0U3Z.");
+  TEST_CRYPT("uZWtt2VnjbOpc4A7wK7CrVGMLn9aj1BxGjhKc3ZNTQFFnDM4mz32H8Ve6VzhHWP"
+             "sneVA12gCaoefaTzVgg02i2tCw5XMPKr4nRLz",
+             "$y$j9T$Od.Ztvtp2NUGWGqNYSvOH.",
+             "$/p39iurAf6DcYXsaTdLjKGvyfnTAI9iJlc03MN92KL6");
+  TEST_CRYPT("NRc",
+             "$y$j15$A8upr.yg7NRitEpLspFat.",
+             "$/5JUYt31OH.0aVYePcKbdoCdlLJRjdF5sYOLDJsRdv7");
+  TEST_CRYPT("Xoj7dMzC5epU",
+             "$y$j35$Rr844Vf/xWghR7.LERBxP.",
+             "$.KV2JW1hhc8hRa8dtfW1l/L.YJhvziWuRopxbF7K5y8");
+  TEST_CRYPT("QhePtM7kQZCRIwpNg4h1Gu92hE9SH1BZe",
+             "$y$j55$puq5ZLcD2l1",
+             "$wl3vjk3BOzt3rNJZYynmEC70qVsup39sVxEt3ufKgdD");
+  TEST_CRYPT("t2c4uADtkgxoR7nFY6MJ",
+             "$y$j4D$aIcijAnc8F/fNwKxddU/6.",
+             "$Cv0BtdiqZkPjq89h/ovn1PI/H7rFvqoDqzJcvdPiE19");
+  TEST_CRYPT("uEKqyMq",
+             "$y$j7D/.$ekKQ41/X42POm9Qk4q.cI/",
+             "$aaNVyE185ex0GNzOuYEnyGX6363uaIKq9CIbgi8LFqB");
+  TEST_CRYPT("exRvQPtymHgtADWb52r2CYRQZ",
+             "$y$j85//$.eRQ92AR.RlCAKMROaj0l1",
+             "$a8gwB5V2IQ36qVqD2EIM7m047sBFNAz906FMrot4aF4");
+  TEST_CRYPT("FRxxZUW1efSZghCbNiNSi3IHtBFrkXDKHT7SV2sY",
+             "$y$j6T/0$d4DVhrNoYj1",
+             "$BqrJdmjRrqRrBI7vFlScGZL3IvWWydEGltMMrzkwju7");
+  TEST_CRYPT("h0pKClndm",
+             "$y$jAD$zEUgRTIWSag.R234Dyuuc/",
+             "$y0aRT1ZeASdqktrnQEniejUgn2ggaGSgDCU6qDr2B.4");
+  TEST_CRYPT("KlHWNzPDQLPmN6oO8fhZDmOl7Ylz1O",
+             "$y$j9S$ruhKqW7ZnCh2wJx/xTFle/",
+             "$iwRx21S6ltHj19GFtlyvPfSiyWY1c1kGLHS3XmftgdA");
+  TEST_CRYPT("rTui0",
+             "$y$jB5$lnH61iSNQN3",
+             "$LvOmoO1RFLt9ZysoO/ALvyFXTVOfyJkQ2pGr2GAkp3D");
+  TEST_CRYPT("mkdeoRmZzD5qwovQfQ0PwuSwM3Ptdy9lldHtntaW8fN3jQpXWdaeBnM7ZYO4725"
+             "A",
+             "$y$j8kD$S6cPbfCTnRHn80aTFYTtZ0",
+             "$t7clu51hdMMJjQ./c3JVeE/u2jJz5ByBEzfnwvFplV9");
+  TEST_CRYPT("pE2j",
+             "$y$j75..$X13IXWHtvIq7BWgTRUG0i.",
+             "$Gj3cUe3lTqVnbYRS/TZFND8QeC6s7w3S1xJV2WM9aI5");
+  TEST_CRYPT("Dq1v9YJ7IuouH1npdS",
+             "$y$j85.0$tgSB1MaLUO8MpRA1ughuk/",
+             "$DxEQXxA5Gv.0ewfT6QT9KPj8IATQuTmIOKo95Il9aK9");
+  TEST_CRYPT("bc1axjPvlFmDqSxYBi43iPLUTqRM0m2gWy5M31gTBbnE9BUAJg",
+             "$y$j7D0/.$DuNwXr51/w3",
+             "$gFOjB4GBIdtNoMoyIYWimPy/2KNVbvmwmzm6zAhaBm6");
+  TEST_CRYPT("5xQ0pSKWbh",
+             "$y$/75$lPYRIfVB2CZiA0OWzbwt.0",
+             "$RDoxQs6O8zEfn6uPa9pTzgfpdfD0RDOFGYe3uYg1Gt1");
+  TEST_CRYPT("openwall",
+             "$y$j9T$AAt9R641xPvCI9nXw1HHW/",
+             "$cuQRBMN3N/f8IcmVN.4YrZ1bHMOiLOoz9/XQMKV/v0A");
+  TEST_CRYPT("pleaseletmein",
+             "$y$j9T$e8R9q85ZuzUkArEUurdtS.",
+             "$esON.7y6H.u3UCPVCpbRFueRpAut2n2cMf1EhpjbuiC");
+
   // Custom number of rounds.
   TEST_CRYPT("Hello",
              "$6$rounds=1234$World",

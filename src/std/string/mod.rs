@@ -196,6 +196,7 @@ pub extern "C" fn rs_memset_explicit(
     unsafe {
       ptr::write_volatile(b, c as u8);
     };
+
     // paranoia
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
   }

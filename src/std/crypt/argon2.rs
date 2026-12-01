@@ -1,11 +1,8 @@
 use {
-  super::{
-    CRYPT_MAX_PASSPHASE_SIZE,
-    FORBIDDEN_SALT_CHARS,
-    base64::StandardBase64
-  },
+  super::{CRYPT_MAX_PASSPHASE_SIZE, FORBIDDEN_SALT_CHARS},
   crate::{std::errno, support::string::cbuf::CBufWriter, types::c_int},
   argon2::{Algorithm, Argon2, Params, Version},
+  base64ct::{Base64Unpadded, Encoding},
   core::{fmt::Write, str},
   zeroize::Zeroize
 };
@@ -168,24 +165,20 @@ fn inner_argon2crypt_rn<'a>(
   };
 
   let hasher = Argon2::new(algo, opts.version, param);
-  let mut hash = [0u8; ARGON2_PASSWORD_BLOCK_LEN];
+  let mut block = [0u8; ARGON2_PASSWORD_BLOCK_LEN];
 
-  if hasher.hash_password_into(phrase, salt.as_bytes(), &mut hash).is_err() {
-    hash.zeroize();
+  if hasher.hash_password_into(phrase, salt.as_bytes(), &mut block).is_err() {
+    block.zeroize();
     return Err(errno::EINVAL);
   }
 
-  let mut hashed = [0u8; ARGON2_HASHED_PASSWORD_LEN];
+  let mut buffer = [0u8; ARGON2_HASHED_PASSWORD_LEN];
 
-  for (c, b) in hashed.chunks_mut(4).zip(hash.chunks(3)) {
-    let mut v = 0u32;
-    for &x in b {
-      v = (v << 8) | x as u32;
-    }
-    v <<= (3 - b.len()) * 2;
-    StandardBase64::encode(c, v)?;
-    c.reverse();
-  }
+  let Ok(hashed) = Base64Unpadded::encode(&block, &mut buffer) else {
+    block.zeroize();
+    buffer.zeroize();
+    return Err(errno::EINVAL);
+  };
 
   let m: &str = mode.as_ref();
 
@@ -201,28 +194,22 @@ fn inner_argon2crypt_rn<'a>(
     hashed.len() +
     1;
   if output.len() < reqsz {
-    hash.zeroize();
-    hashed.zeroize();
+    block.zeroize();
+    buffer.zeroize();
     return Err(errno::ERANGE);
   }
 
   let mut writer = CBufWriter::new(output);
 
-  if write!(
-    &mut writer,
-    "${m}${version}${params}${salt}${}\0",
-    hashed.escape_ascii()
-  )
-  .is_err()
-  {
+  if write!(&mut writer, "${m}${version}${params}${salt}${hashed}\0").is_err() {
     output.zeroize();
-    hash.zeroize();
-    hashed.zeroize();
+    block.zeroize();
+    buffer.zeroize();
     return Err(errno::EINVAL);
   }
 
-  hash.zeroize();
-  hashed.zeroize();
+  block.zeroize();
+  buffer.zeroize();
 
   let written = writer.get_written();
 

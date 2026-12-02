@@ -1,9 +1,5 @@
 use {
-  super::{
-    CRYPT_MAX_PASSPHASE_SIZE,
-    FORBIDDEN_SALT_CHARS,
-    base64::PosixBase64
-  },
+  super::{CRYPT_MAX_PASSPHASE_SIZE, FORBIDDEN_SALT_CHARS},
   crate::{std::errno, support::string::cbuf::CBufWriter, types::c_int},
   core::{fmt::Write, str},
   sha_crypt::Params,
@@ -15,47 +11,32 @@ const ROUNDS_DEFAULT_STR: &str = "rounds=5000";
 const SHA256_BASE64_STR_LEN: usize = 43;
 const SHA256_IDENT_STR: &[u8] = b"$5$";
 
-const SHA256_DIGEST_ORDER: [(usize, usize, usize); 11] = [
-  (0, 10, 20),
-  (21, 1, 11),
-  (12, 22, 2),
-  (3, 13, 23),
-  (24, 4, 14),
-  (15, 25, 5),
-  (6, 16, 26),
-  (27, 7, 17),
-  (18, 28, 8),
-  (9, 19, 29),
-  (0, 31, 30)
-];
-
 const SHA512_BASE64_STR_LEN: usize = 86;
 const SHA512_IDENT_STR: &[u8] = b"$6$";
 
-const SHA512_DIGEST_ORDER: [(usize, usize, usize); 22] = [
-  (0, 21, 42),
-  (22, 43, 1),
-  (44, 2, 23),
-  (3, 24, 45),
-  (25, 46, 4),
-  (47, 5, 26),
-  (6, 27, 48),
-  (28, 49, 7),
-  (50, 8, 29),
-  (9, 30, 51),
-  (31, 52, 10),
-  (53, 11, 32),
-  (12, 33, 54),
-  (34, 55, 13),
-  (56, 14, 35),
-  (15, 36, 57),
-  (37, 58, 16),
-  (59, 17, 38),
-  (18, 39, 60),
-  (40, 61, 19),
-  (62, 20, 41),
-  (0, 0, 63)
-];
+const B64T: &[u8] =
+  b"./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+#[inline]
+fn d4clovetrain(
+  b2: u8,
+  b1: u8,
+  b0: u8,
+  n: usize,
+  cp: &mut [u8],
+  idx: &mut usize
+) {
+  let mut w: u32 = ((b2 as u32) << 16) | ((b1 as u32) << 8) | (b0 as u32);
+  let mut n = n;
+
+  while n != 0 {
+    let key = B64T[(w & 0x3f) as usize];
+    cp[*idx] = key;
+    *idx += 1;
+    w >>= 6;
+    n -= 1;
+  }
+}
 
 #[inline]
 pub fn sha256crypt_rn<'a>(
@@ -104,19 +85,19 @@ pub fn sha256crypt_rn<'a>(
   let mut block = sha_crypt::sha256_crypt(phrase, salt.as_bytes(), p);
 
   let mut hashed = [0u8; SHA256_BASE64_STR_LEN];
+  let mut index = 0usize;
 
-  for (c, &(b2, b1, b0)) in
-    hashed[..40].chunks_exact_mut(4).zip(SHA256_DIGEST_ORDER.iter())
-  {
-    let v =
-      ((block[b2] as u32) << 16) | ((block[b1] as u32) << 8) | block[b0] as u32;
-
-    PosixBase64::encode(c, v)?;
-  }
-
-  let v = ((block[31] as u32) << 8) | block[30] as u32;
-
-  PosixBase64::encode(&mut hashed[40..43], v)?;
+  d4clovetrain(block[0], block[10], block[20], 4, &mut hashed, &mut index);
+  d4clovetrain(block[21], block[1], block[11], 4, &mut hashed, &mut index);
+  d4clovetrain(block[12], block[22], block[2], 4, &mut hashed, &mut index);
+  d4clovetrain(block[3], block[13], block[23], 4, &mut hashed, &mut index);
+  d4clovetrain(block[24], block[4], block[14], 4, &mut hashed, &mut index);
+  d4clovetrain(block[15], block[25], block[5], 4, &mut hashed, &mut index);
+  d4clovetrain(block[6], block[16], block[26], 4, &mut hashed, &mut index);
+  d4clovetrain(block[27], block[7], block[17], 4, &mut hashed, &mut index);
+  d4clovetrain(block[18], block[28], block[8], 4, &mut hashed, &mut index);
+  d4clovetrain(block[9], block[19], block[29], 4, &mut hashed, &mut index);
+  d4clovetrain(0, block[31], block[30], 3, &mut hashed, &mut index);
 
   let mut reqsz: usize = 3 + salt.len() + 1 + hashed.len() + 1;
   if need_rounds_str {
@@ -199,17 +180,30 @@ pub fn sha512crypt_rn<'a>(
   let mut block = sha_crypt::sha512_crypt(phrase, salt.as_bytes(), p);
 
   let mut hashed = [0u8; SHA512_BASE64_STR_LEN];
+  let mut index = 0usize;
 
-  for (c, &(b2, b1, b0)) in
-    hashed[..84].chunks_exact_mut(4).zip(SHA512_DIGEST_ORDER.iter())
-  {
-    let v =
-      ((block[b2] as u32) << 16) | ((block[b1] as u32) << 8) | block[b0] as u32;
-
-    PosixBase64::encode(c, v)?;
-  }
-
-  PosixBase64::encode(&mut hashed[84..86], block[63] as u32)?;
+  d4clovetrain(block[0], block[21], block[42], 4, &mut hashed, &mut index);
+  d4clovetrain(block[22], block[43], block[1], 4, &mut hashed, &mut index);
+  d4clovetrain(block[44], block[2], block[23], 4, &mut hashed, &mut index);
+  d4clovetrain(block[3], block[24], block[45], 4, &mut hashed, &mut index);
+  d4clovetrain(block[25], block[46], block[4], 4, &mut hashed, &mut index);
+  d4clovetrain(block[47], block[5], block[26], 4, &mut hashed, &mut index);
+  d4clovetrain(block[6], block[27], block[48], 4, &mut hashed, &mut index);
+  d4clovetrain(block[28], block[49], block[7], 4, &mut hashed, &mut index);
+  d4clovetrain(block[50], block[8], block[29], 4, &mut hashed, &mut index);
+  d4clovetrain(block[9], block[30], block[51], 4, &mut hashed, &mut index);
+  d4clovetrain(block[31], block[52], block[10], 4, &mut hashed, &mut index);
+  d4clovetrain(block[53], block[11], block[32], 4, &mut hashed, &mut index);
+  d4clovetrain(block[12], block[33], block[54], 4, &mut hashed, &mut index);
+  d4clovetrain(block[34], block[55], block[13], 4, &mut hashed, &mut index);
+  d4clovetrain(block[56], block[14], block[35], 4, &mut hashed, &mut index);
+  d4clovetrain(block[15], block[36], block[57], 4, &mut hashed, &mut index);
+  d4clovetrain(block[37], block[58], block[16], 4, &mut hashed, &mut index);
+  d4clovetrain(block[59], block[17], block[38], 4, &mut hashed, &mut index);
+  d4clovetrain(block[18], block[39], block[60], 4, &mut hashed, &mut index);
+  d4clovetrain(block[40], block[61], block[19], 4, &mut hashed, &mut index);
+  d4clovetrain(block[62], block[20], block[41], 4, &mut hashed, &mut index);
+  d4clovetrain(0, 0, block[63], 2, &mut hashed, &mut index);
 
   let mut reqsz: usize = 3 + salt.len() + 1 + hashed.len() + 1;
   if need_rounds_str {

@@ -6,6 +6,7 @@ pub mod inttypes;
 pub mod langinfo;
 pub mod libgen;
 pub mod locale;
+pub mod monetary;
 pub mod nl_types;
 pub mod search;
 pub mod stdbit;

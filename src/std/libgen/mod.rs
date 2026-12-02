@@ -35,9 +35,7 @@ pub extern "C" fn rs___xpg_basename(path: *mut c_char) -> *mut c_char {
     start -= 1;
   }
 
-  let len = e - start + 1;
-
-  if len >= PATH_MAX {
+  if (e - start + 1) >= PATH_MAX {
     errno::set_errno(errno::ENAMETOOLONG);
     return ptr::null_mut();
   }

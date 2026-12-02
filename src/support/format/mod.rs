@@ -8,6 +8,7 @@ pub mod grouping;
 pub mod length;
 pub mod printf;
 pub mod scanf;
+pub mod strfmon;
 
 #[inline]
 fn get_number<T: Into<CharToAscii> + Copy>(

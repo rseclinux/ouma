@@ -1,20 +1,22 @@
 use {
   crate::{
-    c_double,
-    c_float,
-    c_int,
-    c_long,
-    c_longdouble,
-    c_longlong,
-    c_ulong,
-    c_ulonglong,
-    locale_t,
     std::{errno, stdlib::EncodedLDBLReturn},
     support::{
       locale,
       string::conversion::{StrToError, strtofloat, strtoint}
     },
-    wchar_t
+    types::{
+      c_double,
+      c_float,
+      c_int,
+      c_long,
+      c_longdouble,
+      c_longlong,
+      c_ulong,
+      c_ulonglong,
+      locale_t,
+      wchar_t
+    }
   },
   core::slice
 };

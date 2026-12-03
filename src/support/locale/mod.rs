@@ -7,15 +7,12 @@ pub mod time;
 
 use {
   crate::{
-    c_char,
-    c_int,
-    intptr_t,
-    locale_t,
     std::{
       errno,
       locale::{self, lconv}
     },
-    support::{locale::locale::LC_GLOBAL_LOCALE, string::cbuf::CBufWriter}
+    support::{locale::locale::LC_GLOBAL_LOCALE, string::cbuf::CBufWriter},
+    types::{c_char, c_int, intptr_t, locale_t}
   },
   allocation::{
     format,

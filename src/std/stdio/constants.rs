@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use crate::{c_int, c_uint};
+use crate::types::{c_int, c_uint};
 
 pub const _IOFBF: c_int = 0;
 pub const _IOLBF: c_int = 1;

@@ -42,5 +42,3 @@ mod panic;
 mod std;
 mod support;
 mod types;
-
-pub use types::*;

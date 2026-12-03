@@ -3,7 +3,7 @@ pub mod converter;
 
 use {
   super::LocaleObject,
-  crate::{c_int, std::errno, support::locale::canonicalize_locale},
+  crate::{std::errno, support::locale::canonicalize_locale, types::c_int},
   allocation::borrow::{Cow, ToOwned},
   core::ffi
 };

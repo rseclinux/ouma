@@ -1,14 +1,13 @@
 use {
   super::{CastToDouble, Emitter, PrintfArgument, float_format},
   crate::{
-    size_t,
     std::stdlib,
     support::{
       format::{error::FormatError, get_number},
       locale::{ctype::CtypeObject, numeric::NumericObject},
       string::conversion::ftoa
     },
-    types::c_char
+    types::{c_char, size_t}
   },
   core::slice
 };

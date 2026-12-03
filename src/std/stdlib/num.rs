@@ -1,20 +1,22 @@
 use {
   super::EncodedLDBLReturn,
   crate::{
-    c_char,
-    c_double,
-    c_float,
-    c_int,
-    c_long,
-    c_longdouble,
-    c_longlong,
-    c_ulong,
-    c_ulonglong,
-    locale_t,
     std::{errno, string},
     support::{
       locale,
       string::conversion::{StrToError, strtofloat, strtoint}
+    },
+    types::{
+      c_char,
+      c_double,
+      c_float,
+      c_int,
+      c_long,
+      c_longdouble,
+      c_longlong,
+      c_ulong,
+      c_ulonglong,
+      locale_t
     }
   },
   core::{ptr, slice}

@@ -2,7 +2,7 @@ pub mod ascii;
 pub mod utf8;
 
 use {
-  crate::{char32_t, mbstate_t, size_t, ssize_t},
+  crate::types::{char32_t, mbstate_t, size_t, ssize_t},
   core::ffi
 };
 

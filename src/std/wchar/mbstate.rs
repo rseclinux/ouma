@@ -1,17 +1,19 @@
 use {
   crate::{
-    MBState,
-    MBStateLock,
-    c_char,
-    c_int,
-    char32_t,
-    mbstate_t,
-    size_t,
-    ssize_t,
     std::{stdio, stdlib, string, uchar},
     support::{locale, sync::SpinLock},
-    wchar_t,
-    wint_t
+    types::{
+      MBState,
+      MBStateLock,
+      c_char,
+      c_int,
+      char32_t,
+      mbstate_t,
+      size_t,
+      ssize_t,
+      wchar_t,
+      wint_t
+    }
   },
   core::{ptr, slice}
 };

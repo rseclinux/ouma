@@ -1,6 +1,6 @@
 use {
   super::{LocaleObject, is_posix_locale},
-  crate::{c_int, support::locale::errno},
+  crate::{support::locale::errno, types::c_int},
   allocation::borrow::{Cow, ToOwned},
   core::{ffi, ffi::CStr}
 };

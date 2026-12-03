@@ -7,12 +7,9 @@ pub mod scanf;
 
 use {
   crate::{
-    c_int,
-    locale_t,
-    size_t,
     std::stdlib,
     support::{algorithm::twoway, locale},
-    wchar_t
+    types::{c_int, locale_t, size_t, wchar_t}
   },
   core::{cmp::Ordering, ptr, slice}
 };

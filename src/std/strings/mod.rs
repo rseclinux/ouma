@@ -1,13 +1,8 @@
 use {
   crate::{
-    c_char,
-    c_int,
-    c_long,
-    c_longlong,
-    locale_t,
-    size_t,
     std::string,
-    support::locale
+    support::locale,
+    types::{c_char, c_int, c_long, c_longlong, locale_t, size_t}
   },
   core::{
     cmp::Ordering,

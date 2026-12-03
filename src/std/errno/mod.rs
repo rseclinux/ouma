@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use {crate::c_int, core::cell::SyncUnsafeCell};
+use {crate::types::c_int, core::cell::SyncUnsafeCell};
 
 #[thread_local]
 pub static __oumainternal_errno: SyncUnsafeCell<c_int> = SyncUnsafeCell::new(0);

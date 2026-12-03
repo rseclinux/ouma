@@ -1,6 +1,6 @@
 use {
   super::{LocaleObject, canonicalize_locale, is_posix_locale},
-  crate::{c_int, std::errno},
+  crate::{std::errno, types::c_int},
   allocation::{
     borrow::{Cow, ToOwned},
     string::String

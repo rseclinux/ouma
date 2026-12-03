@@ -1,6 +1,10 @@
 use {
   super::cbuf::CBufWriter,
-  crate::{c_int, std::errno, support::locale::messages::MessagesObject},
+  crate::{
+    std::errno,
+    support::locale::messages::MessagesObject,
+    types::c_int
+  },
   core::fmt::Write
 };
 
@@ -22,14 +26,14 @@ pub fn get_error_string<'a>(
 
   if let Some(e) = errors.get(num as usize) {
     if write!(&mut writer, "{}\0", e).is_err() {
-      buffer[buffer.len() - 1] = b'\0';
+      buffer[writer.get_written()] = b'\0';
       Err(errno::ERANGE)
     } else {
       Ok(buffer)
     }
   } else {
     if write!(&mut writer, "{} {num}\0", unknown).is_err() {
-      buffer[buffer.len() - 1] = b'\0';
+      buffer[writer.get_written()] = b'\0';
     }
     Err(errno::EINVAL)
   }
@@ -45,6 +49,6 @@ pub fn get_unknown_error_for_printf<'a>(
   if write!(&mut writer, "{unknown} {num}").is_err() {
     return Err(errno::ERANGE);
   }
-  let size = buffer.iter().copied().take_while(|&c| c != b'\0').count();
+  let size = writer.get_written();
   Ok(&mut buffer[..size])
 }

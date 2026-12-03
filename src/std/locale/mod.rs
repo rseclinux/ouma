@@ -1,11 +1,8 @@
 use {
   crate::{
-    c_char,
-    c_int,
-    intptr_t,
-    locale_t,
     std::errno,
-    support::locale::{self, LocaleObject}
+    support::locale::{self, LocaleObject},
+    types::{c_char, c_int, intptr_t, locale_t}
   },
   allocation::sync::Arc,
   allocator_api2::boxed::Box,

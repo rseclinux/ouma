@@ -1,6 +1,6 @@
 use {
   super::static_data,
-  crate::{c_char, c_int},
+  crate::types::{c_char, c_int},
   core::ptr
 };
 

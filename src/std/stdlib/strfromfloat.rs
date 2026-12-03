@@ -1,17 +1,12 @@
 use {
   super::EncodedLDBLReturn,
   crate::{
-    c_char,
-    c_double,
-    c_int,
-    c_longdouble,
-    size_t,
     std::{errno, string},
     support::{
       format::printf::{Emitter, strfrom},
       locale
     },
-    types::c_float
+    types::{c_char, c_double, c_float, c_int, c_longdouble, size_t}
   },
   core::slice
 };

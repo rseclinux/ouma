@@ -3,17 +3,13 @@ pub mod static_data;
 
 use {
   crate::{
-    c_char,
-    c_int,
-    c_uchar,
-    locale_t,
-    size_t,
     std::stdlib,
     support::{
       algorithm::twoway::{self, twoway},
       locale,
       string::error
-    }
+    },
+    types::{c_char, c_int, c_uchar, locale_t, size_t}
   },
   core::{cell::SyncUnsafeCell, cmp::Ordering, ffi::c_void, ptr, slice},
   rbitset::BitSet256

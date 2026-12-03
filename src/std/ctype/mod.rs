@@ -1,15 +1,17 @@
 use crate::{
-  MBState,
-  c_char,
-  c_int,
-  c_uchar,
-  char32_t,
-  locale_t,
   std::wctype,
   support::locale,
-  wctrans_t,
-  wctype_t,
-  wint_t
+  types::{
+    MBState,
+    c_char,
+    c_int,
+    c_uchar,
+    char32_t,
+    locale_t,
+    wctrans_t,
+    wctype_t,
+    wint_t
+  }
 };
 
 #[inline]

@@ -1,7 +1,7 @@
 use {
   crate::{
     arch::va_list::{ExtVaListInner, get_long_double_value},
-    c_longdouble
+    types::c_longdouble
   },
   core::{
     ffi::{VaArgSafe, VaList},

@@ -1,6 +1,9 @@
 use {
   super::ConverterObject,
-  crate::{char32_t, mbstate_t, ssize_t, std::errno},
+  crate::{
+    std::errno,
+    types::{char32_t, mbstate_t, ssize_t}
+  },
   icu_properties::{
     CodePointMapData,
     CodePointSetData,

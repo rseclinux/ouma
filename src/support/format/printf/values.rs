@@ -1,6 +1,5 @@
 use {
   crate::{
-    c_longdouble,
     std::wchar,
     support::{ffi::va_list::ExtVaList, format::length::LengthModifier},
     types::{
@@ -8,6 +7,7 @@ use {
       c_double,
       c_int,
       c_long,
+      c_longdouble,
       c_longlong,
       c_schar,
       c_short,

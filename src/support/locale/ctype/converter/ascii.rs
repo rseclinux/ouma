@@ -1,6 +1,9 @@
 use {
   super::ConverterObject,
-  crate::{c_schar, char32_t, mbstate_t, ssize_t, std::errno}
+  crate::{
+    std::errno,
+    types::{c_schar, char32_t, mbstate_t, ssize_t}
+  }
 };
 
 fn c32tomb(

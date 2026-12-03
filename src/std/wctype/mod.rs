@@ -1,14 +1,8 @@
 use {
   crate::{
-    c_char,
-    c_int,
-    char32_t,
-    locale_t,
     std::{errno, stdlib},
     support::{locale, locale::ctype::CtypeObject},
-    wctrans_t,
-    wctype_t,
-    wint_t
+    types::{c_char, c_int, char32_t, locale_t, wctrans_t, wctype_t, wint_t}
   },
   core::ffi
 };

@@ -6,8 +6,8 @@ use {
       format,
       string::{String, ToString}
     },
-    c_int,
-    support::{locale::errno, string::strtocstr}
+    support::{locale::errno, string::strtocstr},
+    types::c_int
   },
   core::ffi,
   icu_calendar::cal::Gregorian,

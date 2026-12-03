@@ -1,16 +1,18 @@
 use {
   crate::{
-    MBState,
-    MBStateLock,
-    c_char,
-    char8_t,
-    char16_t,
-    char32_t,
-    mbstate_t,
-    size_t,
-    ssize_t,
     std::{errno, stdlib},
-    support::{locale, sync::SpinLock}
+    support::{locale, sync::SpinLock},
+    types::{
+      MBState,
+      MBStateLock,
+      c_char,
+      char8_t,
+      char16_t,
+      char32_t,
+      mbstate_t,
+      size_t,
+      ssize_t
+    }
   },
   core::{slice, str}
 };
@@ -231,12 +233,11 @@ pub extern "C" fn rs_mbrtoc8(
   };
 
   if ps.u8_position != 0 {
+    let idx = ps.u8_position;
     if !rc8.is_null() {
-      let total = ps.u8_buffer.iter().position(|&b| b == 0).unwrap_or(4);
-      let index = total - ps.u8_position;
-
-      *pc8 = ps.u8_buffer[index];
+      *pc8 = ps.u8_buffer[idx];
     }
+    ps.u8_buffer[idx] = 0;
     ps.u8_position -= 1;
     return -3isize as usize;
   }
@@ -265,9 +266,11 @@ pub extern "C" fn rs_mbrtoc8(
 
     let mut buffer = [0u8; 4];
     let result = decoded.encode_utf8(&mut buffer).as_bytes();
+    let len = result.len();
 
-    ps.u8_buffer[..result.len()].copy_from_slice(result);
-    ps.u8_position = result.len() - 1;
+    ps.u8_buffer[..len].copy_from_slice(result);
+    ps.u8_buffer[1..len].reverse();
+    ps.u8_position = len - 1;
 
     if !rc8.is_null() {
       *pc8 = ps.u8_buffer[0];

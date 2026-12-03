@@ -10,10 +10,8 @@ pub mod strfromfloat;
 
 use {
   crate::{
-    c_longdouble,
-    size_t,
     support::{locale, traits::float::Float},
-    types::c_int
+    types::{c_int, c_longdouble, size_t}
   },
   core::ffi::c_void
 };

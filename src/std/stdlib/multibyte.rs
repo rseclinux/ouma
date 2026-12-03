@@ -1,13 +1,8 @@
 use {
   crate::{
-    c_char,
-    c_int,
-    char32_t,
-    mbstate_t,
-    size_t,
     std::{errno, wchar::mbstate},
     support::locale,
-    wchar_t
+    types::{c_char, c_int, char32_t, mbstate_t, size_t, wchar_t}
   },
   core::{ptr, slice}
 };

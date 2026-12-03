@@ -268,9 +268,12 @@ pub extern "C" fn rs_mbrtoc8(
     let result = decoded.encode_utf8(&mut buffer).as_bytes();
     let len = result.len();
 
-    ps.u8_buffer[..len].copy_from_slice(result);
-    ps.u8_buffer[1..len].reverse();
+    ps.u8_buffer.copy_from_slice(&buffer);
     ps.u8_position = len - 1;
+
+    // I guess mbrtoc8 callers
+    // expect reversed UTF-8 byte sequence
+    ps.u8_buffer[1..len].reverse();
 
     if !rc8.is_null() {
       *pc8 = ps.u8_buffer[0];
@@ -342,12 +345,13 @@ pub extern "C" fn rs_mbrtoc16(
       }
     };
 
-    let mut buffer = [0u16; 16];
+    let mut buffer = [0u16; 2];
     let result = decoded.encode_utf16(&mut buffer);
+    let len = result.len();
 
-    ps.u16_buffer[..result.len()].copy_from_slice(result);
+    ps.u16_buffer.copy_from_slice(&buffer);
 
-    if result.len() == 2 {
+    if len == 2 {
       let leading = ps.u16_buffer[0];
       let trailing = ps.u16_buffer[1];
 

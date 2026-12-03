@@ -26,6 +26,7 @@ pub mod integer_format;
 pub mod numbered_args;
 pub mod pointer_format;
 pub mod strfrom;
+pub mod string_emitter;
 pub mod string_format;
 pub mod values;
 
@@ -161,7 +162,7 @@ fn parse_flags<T: Copy + Into<CharToAscii>>(
 }
 
 #[inline]
-pub fn printf_inner<'a, E: Emitter>(
+pub fn inner_printf<'a, E: Emitter>(
   locale: &locale::Locale,
   emitter: &mut E,
   format: &[E::FormatChar],

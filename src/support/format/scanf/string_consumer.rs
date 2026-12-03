@@ -12,10 +12,10 @@ use {
   num_traits::ConstZero
 };
 
-pub trait Char:
+pub trait SChar:
   Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy {
 }
-impl<T: Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy> Char
+impl<T: Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy> SChar
   for T
 {
 }
@@ -31,7 +31,7 @@ pub struct StringConsumer<'a, T> {
   ctype: &'a CtypeObject<'a>
 }
 
-impl<'a, T: Char> StringConsumer<'a, T> {
+impl<'a, T: SChar> StringConsumer<'a, T> {
   #[inline]
   pub const unsafe fn new(
     ptr: *const T,

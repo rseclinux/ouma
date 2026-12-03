@@ -45,7 +45,7 @@ pub trait MonetaryEmitter {
 fn generate_prefix(
   buffer: &mut [char],
   currency_symbol: &str,
-  sign: char,
+  sign: Option<char>,
   is_negative: bool,
   separator: char,
   sign_posn: c_char,
@@ -61,8 +61,8 @@ fn generate_prefix(
 
   if cs_precedes == 1 {
     if sign_posn == 1 || sign_posn == 3 {
-      if sign != '\0' {
-        buffer[written] = sign;
+      if let Some(s) = sign {
+        buffer[written] = s;
         written += 1;
       }
 
@@ -84,8 +84,8 @@ fn generate_prefix(
           written += 1;
         }
 
-        if sign != '\0' {
-          buffer[written] = sign;
+        if let Some(s) = sign {
+          buffer[written] = s;
           written += 1;
         }
 
@@ -99,8 +99,8 @@ fn generate_prefix(
       }
     }
   } else if sign_posn == 1 {
-    if sign != '\0' {
-      buffer[written] = sign;
+    if let Some(s) = sign {
+      buffer[written] = s;
       written += 1;
     }
 
@@ -117,7 +117,7 @@ fn generate_prefix(
 fn generate_suffix(
   buffer: &mut [char],
   currency_symbol: &str,
-  sign: char,
+  sign: Option<char>,
   is_negative: bool,
   separator: char,
   sign_posn: c_char,
@@ -133,8 +133,8 @@ fn generate_suffix(
         written += 1;
       }
 
-      if sign != '\0' {
-        buffer[written] = sign;
+      if let Some(s) = sign {
+        buffer[written] = s;
         written += 1;
       }
     }
@@ -162,8 +162,8 @@ fn generate_suffix(
           written += 1;
         }
 
-        if sign != '\0' {
-          buffer[written] = sign;
+        if let Some(s) = sign {
+          buffer[written] = s;
           written += 1;
         }
       }
@@ -174,8 +174,8 @@ fn generate_suffix(
       written += 1;
     }
 
-    if sign != '\0' {
-      buffer[written] = sign;
+    if let Some(s) = sign {
+      buffer[written] = s;
       written += 1;
     }
   }
@@ -316,8 +316,8 @@ pub fn inner_strfmon<E: MonetaryEmitter>(
           monetary.currency_symbol.to_str().unwrap_or("")
         };
 
-        let neg_sign = monetary.get_negative_sign().unwrap_or('\0');
-        let pos_sign = monetary.get_positive_sign().unwrap_or('\0');
+        let neg_sign = monetary.get_negative_sign();
+        let pos_sign = monetary.get_positive_sign();
 
         let n_cs_precedes = if int_format {
           monetary.int_n_cs_precedes

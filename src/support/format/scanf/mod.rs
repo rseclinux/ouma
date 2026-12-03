@@ -25,6 +25,7 @@ pub mod char_format;
 pub mod float_format;
 pub mod integer_format;
 pub mod read_format;
+pub mod string_consumer;
 pub mod string_format;
 pub mod utils;
 
@@ -68,7 +69,7 @@ pub trait Consumer {
 }
 
 #[inline]
-pub fn scanf_inner<T: Consumer>(
+pub fn inner_scanf<T: Consumer>(
   locale: &locale::Locale,
   consumer: &mut T,
   format: &[T::FormatChar],

@@ -30,8 +30,8 @@ fn d4clovetrain(
   let mut n = n;
 
   while n != 0 {
-    let key = B64T[(w & 0x3f) as usize];
-    cp[*idx] = key;
+    let key = (w & 0x3f) as usize;
+    cp[*idx] = B64T[key];
     *idx += 1;
     w >>= 6;
     n -= 1;

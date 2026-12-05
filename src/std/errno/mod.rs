@@ -5,7 +5,7 @@ use {crate::types::c_int, core::cell::SyncUnsafeCell};
 pub static __oumainternal_errno: SyncUnsafeCell<c_int> = SyncUnsafeCell::new(0);
 
 #[unsafe(no_mangle)]
-pub extern "C" fn __rs_errno_location() -> *mut c_int {
+pub extern "C" fn rs___errno_location() -> *mut c_int {
   __oumainternal_errno.get()
 }
 

@@ -2,7 +2,7 @@
 
 extern "C"
 {
-  int* __rs_errno_location(void);
+  int* rs___errno_location(void);
   void* rs_malloc(size_t size);
   void* rs_aligned_alloc(size_t alignment, size_t size);
   void* rs_calloc(size_t n, size_t size);
@@ -16,5 +16,5 @@ extern "C"
   char* rs_getenv(const char*);
 }
 
-#define rs_errno (*__rs_errno_location())
+#define rs_errno (*rs___errno_location())
 #define nitems(a) (sizeof(a) / sizeof(a[0]))

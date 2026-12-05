@@ -3,6 +3,7 @@ pub mod base64;
 pub mod bsearch;
 pub mod constants;
 pub mod div_abs;
+pub mod env;
 pub mod multibyte;
 pub mod num;
 pub mod sort;

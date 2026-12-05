@@ -28,7 +28,8 @@
   core_intrinsics,
   phantom_variance_markers,
   sync_unsafe_cell,
-  iter_order_by
+  iter_order_by,
+  map_try_insert
 )]
 
 #[macro_use]

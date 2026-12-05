@@ -60,6 +60,12 @@ extern "C"
   long rs_a64l(const char* str64);
   int rs_l64a_r(long int l, char* buffer, int buflen);
   char* rs_l64a(long int l);
+  int rs_setenv(const char*, const char*, int);
+  int rs_unsetenv(const char*);
+  char* rs_getenv(const char*);
+  int rs_putenv(char* string);
+  int rs_clearenv(void);
+  extern char** rs_environ;
 }
 
 TEST(atof, examples)
@@ -2446,4 +2452,177 @@ TEST(bsearch, duplicates)
   ASSERT_TRUE(found != NULL);
   ASSERT_TRUE(found >= &e[0] && found <= &e[2]);
   ASSERT_EQ(*found, 7);
+}
+
+#define TEST_VARIABLE "TEST_VAR"
+#define TEST_SYSTEM_VARIABLE "BLAH"
+
+static inline void
+create_multiple_variables(int num)
+{
+  char name[64];
+  char value[64];
+  int i;
+
+  for (i = 0; i < num; i++) {
+    rs_snprintf(name, sizeof(name), "%s_%d", TEST_VARIABLE, i);
+    rs_snprintf(value, sizeof(value), "%d", i);
+    ASSERT_TRUE(rs_getenv(name) == NULL);
+    ASSERT_TRUE(rs_setenv(name, value, 0) != -1);
+    ASSERT_STREQ(rs_getenv(name), value);
+  }
+}
+
+static inline void
+check_if_nulled_variables(int num)
+{
+  char name[64];
+  int i;
+
+  for (i = 0; i < num; i++) {
+    rs_snprintf(name, sizeof(name), "%s_%d", TEST_VARIABLE, i);
+    ASSERT_TRUE(rs_getenv(name) == NULL);
+  }
+}
+
+TEST(clearenv, example)
+{
+  char name[1024], value[1024];
+
+  for (size_t i = 0; i < 1024; i++) {
+    rs_snprintf(name, sizeof(name), "crap%zu", i);
+    rs_snprintf(value, sizeof(value), "%zu", i);
+    ASSERT_TRUE(rs_setenv(name, value, 1) != -1);
+  }
+
+  *rs_environ = NULL;
+
+  for (size_t i = 0; i < 1; i++) {
+    rs_snprintf(name, sizeof(name), "crap%zu", i);
+    rs_snprintf(value, sizeof(value), "%zu", i);
+    ASSERT_TRUE(rs_setenv(name, value, 1) != -1);
+  }
+
+  ASSERT_STREQ(rs_getenv("crap0"), "0");
+  ASSERT_TRUE(rs_getenv("crap1") == NULL);
+  ASSERT_TRUE(rs_getenv("crap2") == NULL);
+
+  ASSERT_TRUE(rs_setenv(TEST_VARIABLE, "true", 0) != -1);
+  ASSERT_STREQ(rs_getenv(TEST_VARIABLE), "true");
+  ASSERT_TRUE(rs_clearenv() == 0);
+  ASSERT_TRUE(getenv(TEST_VARIABLE) == NULL);
+
+  create_multiple_variables(10);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  check_if_nulled_variables(10);
+
+  create_multiple_variables(10);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  check_if_nulled_variables(10);
+  create_multiple_variables(10);
+
+  rs_setenv(TEST_SYSTEM_VARIABLE, "YEAH", 1);
+
+  ASSERT_TRUE(rs_getenv(TEST_SYSTEM_VARIABLE) != NULL);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  ASSERT_TRUE(rs_getenv(TEST_SYSTEM_VARIABLE) == NULL);
+
+  rs_setenv(TEST_SYSTEM_VARIABLE, "YEAH", 1);
+  ASSERT_TRUE(rs_getenv(TEST_SYSTEM_VARIABLE) != NULL);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  ASSERT_TRUE(rs_getenv(TEST_SYSTEM_VARIABLE) == NULL);
+  ASSERT_TRUE(rs_setenv(TEST_SYSTEM_VARIABLE, "test", 0) != -1);
+  ASSERT_STREQ(rs_getenv(TEST_SYSTEM_VARIABLE), "test");
+
+  create_multiple_variables(10);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  check_if_nulled_variables(10);
+  ASSERT_TRUE(rs_clearenv() == 0);
+  check_if_nulled_variables(10);
+  create_multiple_variables(10);
+
+  ASSERT_TRUE(rs_clearenv() == 0);
+  ASSERT_TRUE(rs_environ == NULL);
+
+  char buf[64], ref[64];
+
+  snprintf(buf, sizeof(buf), "%s=1", TEST_VARIABLE);
+  strcpy(ref, buf);
+
+  ASSERT_TRUE(rs_getenv(TEST_VARIABLE) == NULL);
+  ASSERT_TRUE(rs_putenv(buf) != -1);
+  ASSERT_TRUE(strcmp(rs_getenv(TEST_VARIABLE), "1") == 0);
+
+  ASSERT_TRUE(rs_clearenv() == 0);
+
+  ASSERT_TRUE(rs_getenv(TEST_VARIABLE) == NULL);
+  ASSERT_TRUE(strcmp(buf, ref) == 0);
+}
+
+TEST(getenv, example)
+{
+  ASSERT_TRUE(rs_setenv("EVIL", "very=bad", 1) != -1);
+  ASSERT_STREQ(rs_getenv("EVIL"), "very=bad");
+  ASSERT_TRUE(rs_getenv("EVIL=very") == NULL);
+  ASSERT_TRUE(rs_unsetenv("EVIL") != -1);
+}
+
+TEST(setenv, example)
+{
+  const size_t numvars = 8192;
+  size_t i, offset;
+  char name[1024];
+  char value[1024];
+
+  offset = lrand48();
+  for (i = 0; i < numvars; i++) {
+    (void)rs_snprintf(name, sizeof(name), "var%zu", (i * 7 + offset) % numvars);
+    (void)rs_snprintf(value, sizeof(value), "value%ld", lrand48());
+    ASSERT_TRUE(rs_setenv(name, value, 1) != -1);
+    ASSERT_TRUE(rs_setenv(name, "foo", 0) != -1);
+    ASSERT_STREQ(rs_getenv(name), value);
+  }
+
+  offset = lrand48();
+  for (i = 0; i < numvars; i++) {
+    (void)rs_snprintf(
+      name, sizeof(name), "var%zu", (i * 11 + offset) % numvars);
+    ASSERT_TRUE(rs_unsetenv(name) != -1);
+    ASSERT_TRUE(rs_getenv(name) == NULL);
+    ASSERT_TRUE(rs_unsetenv(name) != -1);
+  }
+
+  ASSERT_TRUE(rs_setenv(NULL, "val", 1) == -1);
+  ASSERT_EQ(rs_errno, EINVAL);
+  ASSERT_TRUE(rs_setenv("", "val", 1) == -1);
+  ASSERT_EQ(rs_errno, EINVAL);
+  ASSERT_TRUE(rs_setenv("v=r", "val", 1) == -1);
+  ASSERT_EQ(rs_errno, EINVAL);
+
+  ASSERT_TRUE(rs_setenv("var", NULL, 1) == -1);
+  ASSERT_EQ(rs_errno, EINVAL);
+
+  ASSERT_TRUE(rs_setenv("var", "=val", 1) == 0);
+  ASSERT_STREQ(rs_getenv("var"), "=val");
+}
+
+TEST(setenv, mixed)
+{
+  char string[32];
+
+  (void)strcpy(string, "mixedcrap=putenv");
+
+  ASSERT_TRUE(rs_setenv("mixedcrap", "setenv", 1) != -1);
+  ASSERT_STREQ(rs_getenv("mixedcrap"), "setenv");
+  ASSERT_TRUE(rs_putenv(string) != -1);
+  ASSERT_STREQ(rs_getenv("mixedcrap"), "putenv");
+  ASSERT_TRUE(rs_unsetenv("mixedcrap") != -1);
+  ASSERT_TRUE(rs_getenv("mixedcrap") == NULL);
+
+  ASSERT_TRUE(rs_putenv(string) != -1);
+  ASSERT_STREQ(rs_getenv("mixedcrap"), "putenv");
+  ASSERT_TRUE(rs_setenv("mixedcrap", "setenv", 1) != -1);
+  ASSERT_STREQ(rs_getenv("mixedcrap"), "setenv");
+  ASSERT_TRUE(rs_unsetenv("mixedcrap") != -1);
+  ASSERT_TRUE(rs_getenv("mixedcrap") == NULL);
 }

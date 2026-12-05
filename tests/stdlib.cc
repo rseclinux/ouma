@@ -60,11 +60,8 @@ extern "C"
   long rs_a64l(const char* str64);
   int rs_l64a_r(long int l, char* buffer, int buflen);
   char* rs_l64a(long int l);
-  int rs_setenv(const char*, const char*, int);
   int rs_unsetenv(const char*);
-  char* rs_getenv(const char*);
   int rs_putenv(char* string);
-  int rs_clearenv(void);
   extern char** rs_environ;
 }
 

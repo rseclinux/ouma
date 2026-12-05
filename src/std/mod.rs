@@ -14,6 +14,7 @@ pub mod stdio;
 pub mod stdlib;
 pub mod string;
 pub mod strings;
+pub mod time;
 pub mod uchar;
 pub mod wchar;
 pub mod wctype;

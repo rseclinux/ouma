@@ -152,5 +152,12 @@ pub type locale_t<'a> = *mut crate::support::locale::Locale<'a>;
 #[repr(C)]
 pub struct timespec {
   pub tv_sec: time_t,
-  pub tv_nsec: i64
+  pub tv_nsec: c_long
+}
+
+impl timespec {
+  #[inline]
+  pub const fn new() -> Self {
+    Self { tv_sec: 0, tv_nsec: 0 }
+  }
 }

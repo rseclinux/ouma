@@ -11,6 +11,9 @@ extern "C"
   void rs_free(void* ptr);
   void rs_free_sized(void* ptr, size_t size);
   void rs_free_aligned_sized(void* ptr, size_t align, size_t size);
+  int rs_setenv(const char*, const char*, int);
+  int rs_clearenv(void);
+  char* rs_getenv(const char*);
 }
 
 #define rs_errno (*__rs_errno_location())

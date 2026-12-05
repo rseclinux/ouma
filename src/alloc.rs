@@ -1,4 +1,4 @@
-use scudo::GlobalScudoAllocator;
+use dlmalloc::GlobalDlmalloc;
 
 #[global_allocator]
-static SCUDO_ALLOCATOR: GlobalScudoAllocator = GlobalScudoAllocator;
+static GLOBAL: GlobalDlmalloc = GlobalDlmalloc;

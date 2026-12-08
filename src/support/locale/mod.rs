@@ -1,9 +1,16 @@
-pub mod collate;
-pub mod ctype;
-pub mod messages;
-pub mod monetary;
-pub mod numeric;
-pub mod time;
+cfg_if! {
+    if #[cfg(feature = "full_locale")] {
+        pub mod collate;
+        pub mod ctype;
+        pub mod messages;
+        pub mod monetary;
+        pub mod numeric;
+        pub mod time;
+    } else {
+        mod minimal;
+        pub use minimal::*;
+    }
+}
 
 use {
   crate::{

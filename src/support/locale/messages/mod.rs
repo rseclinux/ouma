@@ -2,7 +2,7 @@ use {
   super::{LocaleObject, is_posix_locale},
   crate::{support::locale::errno, types::c_int},
   allocation::borrow::{Cow, ToOwned},
-  core::{ffi, ffi::CStr}
+  core::ffi
 };
 
 mod american_english;
@@ -72,8 +72,8 @@ pub struct Messages<'a> {
   pub hstrerror: [&'a str; 5],
   pub gai_strerror: [&'a str; 15],
   pub misc_messages: [&'a str; 3],
-  pub yesexpr: Cow<'a, CStr>,
-  pub noexpr: Cow<'a, CStr>
+  pub yesexpr: Cow<'a, ffi::CStr>,
+  pub noexpr: Cow<'a, ffi::CStr>
 }
 
 struct AvailableMessages<'a> {
@@ -136,8 +136,8 @@ pub struct MessagesObject<'a> {
   pub hstrerror: [&'a str; 5],
   pub gai_strerror: [&'a str; 15],
   pub misc_messages: [&'a str; 3],
-  pub yesexpr: Cow<'a, CStr>,
-  pub noexpr: Cow<'a, CStr>
+  pub yesexpr: Cow<'a, ffi::CStr>,
+  pub noexpr: Cow<'a, ffi::CStr>
 }
 
 impl<'a> LocaleObject for MessagesObject<'a> {

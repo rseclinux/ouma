@@ -5,7 +5,8 @@ edition = "2024"
 rust-version = "1.100.0"
 
 [features]
-default = []
+default = ["full_locale"]
+full_locale = ["dep:bstr", "dep:icu_calendar", "dep:icu_casemap", "dep:icu_collator", "dep:icu_datetime", "dep:icu_decimal", "dep:icu_experimental", "dep:icu_locale", "dep:icu_properties", "dep:icu_provider", "dep:icu_time", "dep:strum", "dep:strum_macros"]
 use_futex_lock = []
 
 [lib]
@@ -18,18 +19,18 @@ argon2 = { version = "0.6", default-features = false, features = ["alloc", "zero
 atomic_refcell = "0.1"
 base64ct = { version = "1.8.3", default-features = false }
 bnum = { version = "0.14", default-features = false, features = ["numtraits"] }
-bstr = { version = "1.12", default-features = false }
+bstr = { version = "1.12", default-features = false, optional = true }
 dlmalloc = { version = "0.2", default-features = false, features = ["global"] }
-icu_calendar = "2.4"
-icu_casemap = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_collator = { version = "2.4", default-features = false, features = ["compiled_data", "unstable"] }
-icu_datetime = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_decimal = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_experimental = { version = "0.7", default-features = false, features = ["compiled_data"] }
-icu_locale = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_provider = { version = "2.4", default-features = false, features = ["logging"] }
-icu_time = "2.4"
+icu_calendar = { version = "2.4", optional = true }
+icu_casemap = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
+icu_collator = { version = "2.4", default-features = false, features = ["compiled_data", "unstable"], optional = true }
+icu_datetime = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
+icu_decimal = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
+icu_experimental = { version = "0.7", default-features = false, features = ["compiled_data"], optional = true }
+icu_locale = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
+icu_provider = { version = "2.4", default-features = false, features = ["logging"], optional = true }
+icu_time = { version = "2.4", optional = true }
 libm = "0.2"
 lock_api = "0.5"
 num-traits = { version = "0.2", default-features = false, features = ["i128"] }
@@ -38,8 +39,8 @@ pbkdf2 = { version = "0.13", default-features = false, features = ["hmac", "sha2
 rbitset = "1"
 sha-crypt = { version = "0.6", default-features = false }
 smallvec = { version = "1.15", default-features = false, features = ["const_generics", "const_new"] }
-strum = { version = "0.28", default-features = false, features = ["derive"] }
-strum_macros = "0.28"
+strum = { version = "0.28", default-features = false, features = ["derive"], optional = true }
+strum_macros = { version = "0.28", optional = true }
 tz-rs = { version = "0.7.3", default-features = false, features = ["alloc"] }
 tzdb = { version = "0.7.3", default-features = false, features = ["alloc"] }
 tzdb_data = "0.2.6"

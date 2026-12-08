@@ -16,6 +16,7 @@ pub struct CtypeObject<'a> {
 }
 
 impl<'a> CtypeObject<'a> {
+  #[inline]
   pub const fn new() -> Self {
     Self {
       name: Cow::Borrowed(c"C"),
@@ -86,6 +87,7 @@ impl<'a> LocaleObject for CtypeObject<'a> {
     self.name.as_ref()
   }
 
+  #[inline]
   fn get_name(&self) -> &ffi::CStr {
     self.name.as_ref()
   }

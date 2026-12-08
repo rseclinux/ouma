@@ -1,4 +1,5 @@
 #include "common.h"
+#include <gtest/gtest.h>
 
 typedef int64_t rs_time_t;
 
@@ -108,6 +109,235 @@ TEST(tzset, kyiv)
 
   ASSERT_STREQ("UTC", rs_tzname[0]);
   ASSERT_STREQ("", rs_tzname[1]);
+}
+
+TEST(gmtime, key_years)
+{
+  struct TestCase
+  {
+    rs_time_t timestamp;
+    int year;
+    int wday;
+    const char* description;
+  };
+
+  TestCase cases[] = {
+    { -62198755200LL, -1, 5, "-0001-01-01 (before year zero)" },
+    { -62167219200LL, 0, 6, "0000-01-01 (leap year zero)" },
+    { -2208988800, 1900, 1, "1900-01-01 Monday (non-leap century)" },
+    { 0, 1970, 4, "1970-01-01 Thursday (epoch)" },
+    { 915148800, 1999, 5, "1999-01-01 Friday" },
+    { 946684800, 2000, 6, "2000-01-01 Saturday (leap century)" },
+    { 978307200, 2001, 1, "2001-01-01 Monday" },
+    { 4102444800, 2100, 5, "2100-01-01 Friday (non-leap century)" },
+    { 13569465600LL, 2400, 6, "2400-01-01 Saturday (leap century)" },
+  };
+
+  for (const auto& tc : cases) {
+    rs_time_t seconds = tc.timestamp;
+    struct rs_tm* tm_data = rs_gmtime(&seconds);
+    ASSERT_NE(tm_data, nullptr) << tc.description;
+    EXPECT_EQ(tm_data->tm_year, tc.year - 1900) << tc.description;
+    EXPECT_EQ(tm_data->tm_mon, 0) << tc.description;
+    EXPECT_EQ(tm_data->tm_mday, 1) << tc.description;
+    EXPECT_EQ(tm_data->tm_wday, tc.wday) << tc.description;
+    EXPECT_EQ(tm_data->tm_yday, 0) << tc.description;
+  }
+}
+
+TEST(gmtime_r, toolow)
+{
+  rs_time_t timestamp = ((time_t)INT_MIN - 70) * 31536000 +
+                        (((time_t)INT_MIN - 72) / 4) * 86400 -
+                        (((time_t)INT_MIN - 100) / 100) * 86400 +
+                        (((time_t)INT_MIN - 100) / 400) * 86400 - 1;
+  struct rs_tm tm;
+  ASSERT_EQ(NULL, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(EOVERFLOW, rs_errno);
+}
+
+TEST(gmtime_r, lowest)
+{
+  rs_time_t timestamp = ((time_t)INT_MIN - 70) * 31536000 +
+                        (((time_t)INT_MIN - 72) / 4) * 86400 -
+                        (((time_t)INT_MIN - 100) / 100) * 86400 +
+                        (((time_t)INT_MIN - 100) / 400) * 86400;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(0, tm.tm_sec);
+  ASSERT_EQ(0, tm.tm_min);
+  ASSERT_EQ(0, tm.tm_hour);
+  ASSERT_EQ(1, tm.tm_mday);
+  ASSERT_EQ(0, tm.tm_mon);
+  ASSERT_EQ(INT_MIN, tm.tm_year);
+  ASSERT_EQ(0, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+
+  ASSERT_EQ(0, tm.tm_gmtoff);
+  ASSERT_STREQ("UTC", tm.tm_zone);
+
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, past)
+{
+  rs_time_t timestamp = -18573429472149;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(51, tm.tm_sec);
+  ASSERT_EQ(30, tm.tm_min);
+  ASSERT_EQ(11, tm.tm_hour);
+  ASSERT_EQ(14, tm.tm_mday);
+  ASSERT_EQ(5, tm.tm_mon);
+  ASSERT_EQ(-588499, tm.tm_year);
+  ASSERT_EQ(0, tm.tm_wday);
+  ASSERT_EQ(164, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, just_before_epoch)
+{
+  rs_time_t timestamp = -1;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(59, tm.tm_sec);
+  ASSERT_EQ(59, tm.tm_min);
+  ASSERT_EQ(23, tm.tm_hour);
+  ASSERT_EQ(31, tm.tm_mday);
+  ASSERT_EQ(11, tm.tm_mon);
+  ASSERT_EQ(69, tm.tm_year);
+  ASSERT_EQ(3, tm.tm_wday);
+  ASSERT_EQ(364, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, epoch)
+{
+  rs_time_t timestamp = 0;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(0, tm.tm_sec);
+  ASSERT_EQ(0, tm.tm_min);
+  ASSERT_EQ(0, tm.tm_hour);
+  ASSERT_EQ(1, tm.tm_mday);
+  ASSERT_EQ(0, tm.tm_mon);
+  ASSERT_EQ(70, tm.tm_year);
+  ASSERT_EQ(4, tm.tm_wday);
+  ASSERT_EQ(0, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, recent)
+{
+  rs_time_t timestamp = 1411970367;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(27, tm.tm_sec);
+  ASSERT_EQ(59, tm.tm_min);
+  ASSERT_EQ(5, tm.tm_hour);
+  ASSERT_EQ(29, tm.tm_mday);
+  ASSERT_EQ(8, tm.tm_mon);
+  ASSERT_EQ(114, tm.tm_year);
+  ASSERT_EQ(1, tm.tm_wday);
+  ASSERT_EQ(271, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, future)
+{
+  rs_time_t timestamp = 18573429472149;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(9, tm.tm_sec);
+  ASSERT_EQ(29, tm.tm_min);
+  ASSERT_EQ(12, tm.tm_hour);
+  ASSERT_EQ(20, tm.tm_mday);
+  ASSERT_EQ(6, tm.tm_mon);
+  ASSERT_EQ(588638, tm.tm_year);
+  ASSERT_EQ(0, tm.tm_wday);
+  ASSERT_EQ(200, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, highest)
+{
+  rs_time_t timestamp = ((time_t)INT_MAX - 69) * 31536000 +
+                        (((time_t)INT_MAX - 68) / 4) * 86400 -
+                        ((time_t)INT_MAX / 100) * 86400 +
+                        (((time_t)INT_MAX + 300) / 400) * 86400 - 1;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(59, tm.tm_sec);
+  ASSERT_EQ(59, tm.tm_min);
+  ASSERT_EQ(23, tm.tm_hour);
+  ASSERT_EQ(31, tm.tm_mday);
+  ASSERT_EQ(11, tm.tm_mon);
+  ASSERT_EQ(INT_MAX, tm.tm_year);
+  ASSERT_TRUE(tm.tm_yday == 364 || tm.tm_yday == 365);
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(timestamp, rs_timegm(&tm));
+}
+
+TEST(gmtime_r, toohigh)
+{
+  rs_time_t timestamp =
+    ((time_t)INT_MAX - 69) * 31536000 + (((time_t)INT_MAX - 68) / 4) * 86400 -
+    ((time_t)INT_MAX / 100) * 86400 + (((time_t)INT_MAX + 300) / 400) * 86400;
+  struct rs_tm tm;
+  ASSERT_EQ(NULL, rs_gmtime_r(&timestamp, &tm));
+  ASSERT_EQ(EOVERFLOW, rs_errno);
+}
+
+TEST(localtime, kyiv)
+{
+  rs_setenv("TZ", "Europe/Kyiv", 1);
+
+  rs_tzset();
+
+  ASSERT_EQ(rs_timezone, -7200);
+
+  rs_time_t t = 3196293403;
+  struct rs_tm* tm = rs_localtime(&t);
+
+  ASSERT_NE(tm, nullptr);
+  ASSERT_EQ(tm->tm_isdst, 1);
+  ASSERT_EQ(tm->tm_gmtoff, 10800);
+  ASSERT_STREQ(tm->tm_zone, "EEST");
+  ASSERT_EQ(t, rs_mktime(tm));
+
+  rs_clearenv();
+  rs_tzset();
+
+  ASSERT_STREQ("UTC", rs_tzname[0]);
+  ASSERT_STREQ("", rs_tzname[1]);
+}
+
+TEST(localtime_r, recent)
+{
+  rs_clearenv();
+
+  rs_time_t timestamp = 1416494251;
+  struct rs_tm tm;
+  ASSERT_EQ(&tm, rs_localtime_r(&timestamp, &tm));
+  ASSERT_EQ(31, tm.tm_sec);
+  ASSERT_EQ(37, tm.tm_min);
+  ASSERT_EQ(14, tm.tm_hour);
+  ASSERT_EQ(20, tm.tm_mday);
+  ASSERT_EQ(10, tm.tm_mon);
+  ASSERT_EQ(114, tm.tm_year);
+  ASSERT_EQ(4, tm.tm_wday);
+  ASSERT_EQ(323, tm.tm_yday);
+  ASSERT_EQ(0, tm.tm_isdst);
+
+  ASSERT_EQ(0, tm.tm_gmtoff);
+  ASSERT_STREQ("UTC", tm.tm_zone);
+
+  ASSERT_EQ(timestamp, rs_mktime(&tm));
 }
 
 enum Month
@@ -495,24 +725,25 @@ TEST(mktime, kyiv)
   ASSERT_STREQ("", rs_tzname[1]);
 }
 
-TEST(mktime, empty_tz) {
-    struct rs_tm t = {};
-    t.tm_year = 1980 - 1900;
-    t.tm_mon = 6;
-    t.tm_mday = 2;
+TEST(mktime, empty_tz)
+{
+  struct rs_tm t = {};
+  t.tm_year = 1980 - 1900;
+  t.tm_mon = 6;
+  t.tm_mday = 2;
 
-    rs_setenv("TZ", "America/Los_Angeles", 1);
-    rs_tzset();
-    ASSERT_EQ(static_cast<time_t>(331372800U), rs_mktime(&t));
+  rs_setenv("TZ", "America/Los_Angeles", 1);
+  rs_tzset();
+  ASSERT_EQ(static_cast<time_t>(331372800U), rs_mktime(&t));
 
-    t = {};
-    t.tm_year = 1980 - 1900;
-    t.tm_mon = 6;
-    t.tm_mday = 2;
+  t = {};
+  t.tm_year = 1980 - 1900;
+  t.tm_mon = 6;
+  t.tm_mday = 2;
 
-    rs_setenv("TZ", "", 1);
-    rs_tzset();
-    ASSERT_EQ(static_cast<time_t>(331344000U), rs_mktime(&t));
+  rs_setenv("TZ", "", 1);
+  rs_tzset();
+  ASSERT_EQ(static_cast<time_t>(331344000U), rs_mktime(&t));
 
-    rs_clearenv();
+  rs_clearenv();
 }

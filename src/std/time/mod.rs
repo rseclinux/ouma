@@ -9,7 +9,7 @@ use {
     std::errno,
     types::{c_char, c_int, c_long, time_t}
   },
-  core::ptr,
+  core::{cell::SyncUnsafeCell, ptr},
   tz::timezone::TransitionRule
 };
 
@@ -53,6 +53,8 @@ pub struct tm {
   pub tm_gmtoff: c_long,
   pub tm_zone: *const c_char
 }
+
+unsafe impl Sync for tm {}
 
 impl tm {
   #[inline]
@@ -118,7 +120,7 @@ fn get_weekday(days: i64) -> i32 {
 }
 
 #[inline]
-fn is_leap_year(year: i32) -> bool {
+fn is_leap_year(year: i64) -> bool {
   year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
@@ -127,6 +129,10 @@ fn update_from_seconds(
   seconds: time_t,
   tm: &mut tm
 ) -> Result<(), c_int> {
+  if !is_valid_timestamp(seconds) {
+    return Err(errno::EOVERFLOW);
+  }
+
   let mut days = seconds / 86400;
   let mut remaining_seconds = seconds % 86400;
   if remaining_seconds < 0 {
@@ -157,14 +163,12 @@ fn update_from_seconds(
   let m: i32 = (n_val >> 16) as i32;
   let year_full: i64 = yrs + i64::from(bump);
 
-  if !(i64::MIN..=i64::MAX).contains(&year_full) {
-    return Err(errno::EOVERFLOW);
-  }
+  let tm_year =
+    i32::try_from(year_full - 1900).map_err(|_| errno::EOVERFLOW)?;
 
   debug_assert!((1..=12).contains(&m));
 
-  let year = year_full as i32;
-  let is_leap = is_leap_year(year);
+  let is_leap = is_leap_year(year_full);
   let mut yday = CUMULATIVE_DAYS_BEFORE_MONTH[(m) as usize] + d - 1;
   if is_leap && m > 2 {
     yday += 1;
@@ -172,7 +176,7 @@ fn update_from_seconds(
 
   let wday = get_weekday(unix_days);
 
-  tm.tm_year = year - 1900;
+  tm.tm_year = tm_year;
   tm.tm_mon = m - 1;
   tm.tm_mday = d;
   tm.tm_wday = wday;
@@ -183,6 +187,38 @@ fn update_from_seconds(
   tm.tm_hour = tod.hour;
   tm.tm_min = tod.minute;
   tm.tm_sec = tod.second;
+
+  Ok(())
+}
+
+fn inner_localtime<'a>(
+  timer: time_t,
+  result: &mut tm,
+  s: Option<&tzset::TzState<'a>>
+) -> Result<(), c_int> {
+  let new = tzset::TzState::new();
+  let state = s.unwrap_or(&new);
+  let tz = state.tz;
+  let is_gmtime = s.is_none();
+  let mut timer = timer;
+
+  if is_gmtime {
+    result.tm_gmtoff = 0;
+    result.tm_zone = c"UTC".as_ptr();
+  } else {
+    let lt = tz.find_local_time_type(timer).map_err(|_| errno::EOVERFLOW)?;
+    let off = lt.ut_offset();
+    timer = timer.checked_add(time_t::from(off)).ok_or(errno::EOVERFLOW)?;
+    result.tm_gmtoff = c_long::from(off);
+    result.tm_is_dst = lt.is_dst() as c_int;
+    result.tm_zone = if lt.is_dst() {
+      state.get_dst_str().as_ptr()
+    } else {
+      state.get_std_str().as_ptr()
+    };
+  }
+
+  update_from_seconds(timer, result)?;
 
   Ok(())
 }
@@ -210,10 +246,10 @@ fn inner_mktime<'a>(
 
   let bump = month <= 2;
   let y = year + YEAR_SHIFT - time_t::from(bump);
-  let cent = y / 100;
+  let cent = y.div_euclid(100);
   let phase = if bump { 8829 } else { -2919 };
 
-  let y_days = y * 365 + (y / 4) - cent + (cent / 4);
+  let y_days = y * 365 + y.div_euclid(4) - cent + cent.div_euclid(4);
   let m_days = (979 * month + phase) / 32;
   let total_days = y_days + m_days + day - RATA_SHIFT;
 
@@ -276,6 +312,61 @@ fn inner_mktime<'a>(
   update_from_seconds(seconds, tm)?;
 
   Ok(seconds)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_gmtime(timer: *const time_t) -> *mut tm {
+  static BUF: SyncUnsafeCell<tm> = SyncUnsafeCell::new(tm::new());
+  rs_gmtime_r(timer, BUF.get())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_gmtime_r(
+  timer: *const time_t,
+  buf: *mut tm
+) -> *mut tm {
+  if buf.is_null() || buf.is_null() {
+    return ptr::null_mut();
+  }
+
+  let timer = unsafe { *timer };
+  let result = unsafe { &mut *buf };
+
+  if let Err(e) = inner_localtime(timer, result, None) {
+    errno::set_errno(e);
+    return ptr::null_mut();
+  };
+
+  buf
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_localtime(timer: *const time_t) -> *mut tm {
+  static BUF: SyncUnsafeCell<tm> = SyncUnsafeCell::new(tm::new());
+  rs_localtime_r(timer, BUF.get())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_localtime_r(
+  timer: *const time_t,
+  buf: *mut tm
+) -> *mut tm {
+  if buf.is_null() || buf.is_null() {
+    return ptr::null_mut();
+  }
+
+  let timer = unsafe { *timer };
+  let result = unsafe { &mut *buf };
+
+  let state = &mut tzset::TZ_STATE.lock();
+  state.tzset();
+
+  if let Err(e) = inner_localtime(timer, result, Some(state)) {
+    errno::set_errno(e);
+    return ptr::null_mut();
+  };
+
+  buf
 }
 
 #[unsafe(no_mangle)]

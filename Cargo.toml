@@ -6,7 +6,20 @@ rust-version = "1.100.0"
 
 [features]
 default = ["full_locale"]
-full_locale = ["dep:bstr", "dep:icu_calendar", "dep:icu_casemap", "dep:icu_collator", "dep:icu_datetime", "dep:icu_decimal", "dep:icu_experimental", "dep:icu_locale", "dep:icu_properties", "dep:icu_provider", "dep:icu_time", "dep:strum", "dep:strum_macros"]
+full_locale = [
+    "dep:bstr",
+    "dep:icu_calendar",
+    "dep:icu_casemap",
+    "dep:icu_collator",
+    "dep:icu_datetime",
+    "dep:icu_decimal",
+    "dep:icu_experimental",
+    "dep:icu_locale",
+    "dep:icu_properties",
+    "dep:icu_provider",
+    "dep:icu_time",
+    "dep:strum",
+    "dep:strum_macros"]
 use_futex_lock = []
 
 [lib]

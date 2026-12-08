@@ -191,6 +191,7 @@ fn update_from_seconds(
   Ok(())
 }
 
+#[inline]
 fn inner_localtime<'a>(
   timer: time_t,
   result: &mut tm,

@@ -8,7 +8,7 @@ use {
   crate::{
     std::errno,
     support::string::cbuf::CBufWriter,
-    types::{c_char, c_int, c_long, time_t}
+    types::{c_char, c_double, c_int, c_long, time_t}
   },
   core::{cell::SyncUnsafeCell, fmt::Write, ptr, slice},
   tz::timezone::TransitionRule
@@ -388,6 +388,14 @@ pub extern "C" fn rs_ctime_r(
     return ptr::null_mut();
   }
   rs_asctime_r(&tm, buf)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_difftime(
+  t1: time_t,
+  t2: time_t
+) -> c_double {
+  (t1 - t2) as c_double
 }
 
 #[unsafe(no_mangle)]

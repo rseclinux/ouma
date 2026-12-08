@@ -154,6 +154,18 @@ TEST(ctime_r, euromaidan)
   rs_clearenv();
 }
 
+TEST(difftime, examples)
+{
+  ASSERT_EQ(2000, rs_difftime(1000, -1000));
+  ASSERT_EQ(-2000, rs_difftime(-1000, 1000));
+
+  ASSERT_EQ(-2, rs_difftime(1414143811, 1414143813));
+  ASSERT_EQ(-1, rs_difftime(1414143812, 1414143813));
+  ASSERT_EQ(0, rs_difftime(1414143813, 1414143813));
+  ASSERT_EQ(1, rs_difftime(1414143814, 1414143813));
+  ASSERT_EQ(2, rs_difftime(1414143815, 1414143813));
+}
+
 TEST(gmtime, key_years)
 {
   struct TestCase

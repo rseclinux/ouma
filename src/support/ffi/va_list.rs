@@ -4,8 +4,8 @@ use {
     types::c_longdouble
   },
   core::{
-    ffi::{VaArgSafe, VaList},
-    intrinsics::{va_arg, va_copy, va_end},
+    ffi::VaList,
+    intrinsics::{va_copy, va_end},
     marker::PhantomCovariantLifetime
   }
 };
@@ -25,22 +25,10 @@ impl core::fmt::Debug for ExtVaList<'_> {
   }
 }
 
-impl<'a> ExtVaList<'_> {
-  #[inline]
-  pub unsafe fn from_va_list(v: VaList<'a>) -> Self {
-    unsafe { core::mem::transmute(v) }
-  }
-}
-
 impl<'f> ExtVaList<'f> {
   #[inline]
-  pub const unsafe fn next_arg<T: VaArgSafe>(&mut self) -> T {
-    unsafe { va_arg(core::mem::transmute(self)) }
-  }
-
-  #[inline]
-  pub unsafe fn get_long_double_value(&mut self) -> c_longdouble {
-    unsafe { get_long_double_value(self) }
+  pub unsafe fn get_long_double_value(v: &mut VaList) -> c_longdouble {
+    unsafe { get_long_double_value(core::mem::transmute(v)) }
   }
 }
 

@@ -33,7 +33,11 @@ use {
       wchar_t
     }
   },
-  core::{ffi::CStr, mem, slice}
+  core::{
+    ffi::{CStr, VaList},
+    mem,
+    slice
+  }
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -52,7 +56,7 @@ impl Signed {
   #[inline]
   pub unsafe fn from_raw(
     lm: LengthModifier,
-    args: &mut ExtVaList
+    args: &mut VaList
   ) -> Option<Self> {
     match lm {
       | LengthModifier::Byte => {
@@ -125,7 +129,7 @@ impl Unsigned {
   #[inline]
   pub unsafe fn from_raw(
     lm: LengthModifier,
-    args: &mut ExtVaList
+    args: &mut VaList
   ) -> Option<Self> {
     match lm {
       | LengthModifier::Byte => Some(Unsigned::Byte(unsafe {
@@ -197,11 +201,11 @@ impl FloatValue {
   #[inline]
   pub unsafe fn from_raw(
     lm: LengthModifier,
-    args: &mut ExtVaList
+    args: &mut VaList
   ) -> Option<Self> {
     if lm == LengthModifier::LongFloat {
       return Some(FloatValue::LongDouble(unsafe {
-        args.get_long_double_value()
+        ExtVaList::get_long_double_value(args)
       }));
     }
     if lm == LengthModifier::Default || lm == LengthModifier::Long {
@@ -219,7 +223,7 @@ pub enum CPointer<'a> {
 
 impl<'a> CPointer<'a> {
   #[inline]
-  pub unsafe fn from_raw(args: &mut ExtVaList) -> Self {
+  pub unsafe fn from_raw(args: &mut VaList) -> Self {
     let p: *const () = unsafe { args.next_arg() };
     if p.is_null() {
       Self::Null(b"(nil)")
@@ -239,7 +243,7 @@ impl CChar {
   #[inline]
   pub unsafe fn from_raw(
     lm: LengthModifier,
-    args: &mut ExtVaList
+    args: &mut VaList
   ) -> Option<Self> {
     if lm == LengthModifier::Long {
       return Some(CChar::Wide(unsafe { args.next_arg() }));
@@ -261,7 +265,7 @@ impl<'a> CString<'a> {
   #[inline]
   pub unsafe fn from_raw(
     lm: LengthModifier,
-    args: &mut ExtVaList
+    args: &mut VaList
   ) -> Option<Self> {
     if lm == LengthModifier::Long {
       let p: *const wchar_t = unsafe { args.next_arg() };

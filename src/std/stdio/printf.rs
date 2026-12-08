@@ -2,7 +2,6 @@ use {
   crate::{
     std::{errno, stdlib, string},
     support::{
-      ffi::va_list::ExtVaList,
       format::{
         error::FormatError,
         printf::{
@@ -138,7 +137,6 @@ pub extern "C" fn rs_vsprintf(
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let mut emitter = UnboundedEmitter::new(buffer, ctype);
-  let vlist = unsafe { ExtVaList::from_va_list(vlist) };
 
   let result = printf::inner_printf(&locale, &mut emitter, format, vlist);
 
@@ -179,7 +177,6 @@ pub extern "C" fn rs_vsnprintf(
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let mut emitter = BufferedEmitter::new(buffer as *mut u8, count, ctype);
-  let vlist = unsafe { ExtVaList::from_va_list(vlist) };
 
   let result = printf::inner_printf(&locale, &mut emitter, format, vlist);
 
@@ -231,8 +228,6 @@ pub extern "C" fn rs_vasprintf(
       return -1;
     }
   };
-
-  let vlist = unsafe { ExtVaList::from_va_list(vlist) };
 
   let result = printf::inner_printf(&locale, &mut emitter, format, vlist);
 

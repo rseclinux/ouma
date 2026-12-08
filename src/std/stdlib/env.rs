@@ -157,7 +157,7 @@ impl EnvironManager {
       let key = Vec::try_from(key).map_err(|_| errno::ENOMEM)?;
       let value = Vec::try_from(value).map_err(|_| errno::ENOMEM)?;
 
-      new_envs.try_insert(key, value).map_err(|_| errno::ENOMEM)?;
+      new_envs.insert(key, value);
 
       let owned = self.environ_storage.iter().any(|&(o, q)| o && q == p);
 

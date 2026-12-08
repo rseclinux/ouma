@@ -1,7 +1,6 @@
 use {
   super::{error::FormatError, length::LengthModifier},
   crate::support::{
-    ffi::va_list::ExtVaList,
     float::f128::F128,
     format::length,
     locale,
@@ -10,7 +9,7 @@ use {
       float::Float
     }
   },
-  core::ascii,
+  core::{ascii, ffi::VaList},
   num_traits::ConstZero,
   numbered_args::{NUMBERED_ARG_MAX, NumArgType},
   values::ArgumentValues
@@ -166,7 +165,7 @@ pub fn inner_printf<'a, E: Emitter>(
   locale: &locale::Locale,
   emitter: &mut E,
   format: &[E::FormatChar],
-  args: ExtVaList<'a>
+  args: VaList<'a>
 ) -> Result<usize, FormatError> {
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
   get_slot!(messages, locale.messages, locale::messages::MessagesObject);

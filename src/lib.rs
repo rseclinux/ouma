@@ -21,15 +21,13 @@
 #![allow(nonstandard_style, internal_features, dead_code)]
 #![feature(
   thread_local,
-  c_variadic_va_arg_safe,
   ascii_char,
   ascii_char_variants,
   f128,
   core_intrinsics,
   phantom_variance_markers,
   sync_unsafe_cell,
-  iter_order_by,
-  map_try_insert
+  iter_order_by
 )]
 
 #[macro_use]

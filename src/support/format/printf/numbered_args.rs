@@ -1,7 +1,6 @@
 use {
   super::values::*,
   crate::support::{
-    ffi::va_list::ExtVaList,
     format::{
       error::FormatError,
       get_number,
@@ -11,6 +10,7 @@ use {
     locale::ctype::CtypeObject,
     traits::char::{CharToAscii, get_ascii_char, get_ascii_char_with_index}
   },
+  core::ffi::VaList,
   num_traits::ConstZero
 };
 
@@ -239,7 +239,7 @@ pub unsafe fn get_numarg_values<'a>(
   len: usize,
   types: &[NumArgType],
   buffer: &'a mut [ArgumentValues; NUMBERED_ARG_MAX],
-  args: &mut ExtVaList
+  args: &mut VaList
 ) -> usize {
   if len == 0 || types.is_empty() {
     return 0;
@@ -299,14 +299,14 @@ pub unsafe fn get_numarg_values<'a>(
 }
 
 pub struct VaListCache<'b, 'c> {
-  list: ExtVaList<'c>,
+  list: VaList<'c>,
   numbered_args: &'b [ArgumentValues<'b>],
   use_numbered_args: bool
 }
 
 impl<'b, 'c> VaListCache<'b, 'c> {
   #[inline]
-  pub fn new(list: ExtVaList<'c>) -> Self {
+  pub fn new(list: VaList<'c>) -> Self {
     Self { list, numbered_args: &[], use_numbered_args: false }
   }
 

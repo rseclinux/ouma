@@ -34,7 +34,6 @@ extern "C"
   char* rs_ctime(const rs_time_t*);
   char* rs_ctime_r(const rs_time_t*, char*);
   double rs_difftime(rs_time_t, rs_time_t);
-  struct rs_tm* rs_getdate(const char*);
   struct rs_tm* rs_gmtime(const rs_time_t*);
   struct rs_tm* rs_gmtime_r(const rs_time_t*, struct rs_tm*);
   struct rs_tm* rs_localtime(const rs_time_t*);
@@ -494,4 +493,26 @@ TEST(mktime, kyiv)
 
   ASSERT_STREQ("UTC", rs_tzname[0]);
   ASSERT_STREQ("", rs_tzname[1]);
+}
+
+TEST(mktime, empty_tz) {
+    struct rs_tm t = {};
+    t.tm_year = 1980 - 1900;
+    t.tm_mon = 6;
+    t.tm_mday = 2;
+
+    rs_setenv("TZ", "America/Los_Angeles", 1);
+    rs_tzset();
+    ASSERT_EQ(static_cast<time_t>(331372800U), rs_mktime(&t));
+
+    t = {};
+    t.tm_year = 1980 - 1900;
+    t.tm_mon = 6;
+    t.tm_mday = 2;
+
+    rs_setenv("TZ", "", 1);
+    rs_tzset();
+    ASSERT_EQ(static_cast<time_t>(331344000U), rs_mktime(&t));
+
+    rs_clearenv();
 }

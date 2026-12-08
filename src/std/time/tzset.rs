@@ -60,6 +60,8 @@ impl<'a> TzState<'a> {
     let e = env::rs_getenv(c"TZ".as_ptr());
     let tz = if e.is_null() { c"UTC" } else { unsafe { CStr::from_ptr(e) } };
 
+    let tz = if tz.is_empty() { c"UTC" } else { tz };
+
     if tz.to_bytes().starts_with(&[b'/']) {
       return;
     }

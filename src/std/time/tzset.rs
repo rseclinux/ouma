@@ -56,11 +56,9 @@ impl<'a> TzState<'a> {
   }
 
   #[inline]
-  pub fn tzset(
-    &mut self,
-    tz: Option<&CStr>
-  ) {
-    let tz = tz.unwrap_or(c"UTC");
+  pub fn tzset(&mut self) {
+    let e = env::rs_getenv(c"TZ".as_ptr());
+    let tz = if e.is_null() { c"UTC" } else { unsafe { CStr::from_ptr(e) } };
 
     if tz.to_bytes().starts_with(&[b'/']) {
       return;
@@ -104,10 +102,12 @@ impl<'a> TzState<'a> {
         };
       }
     }
+
+    self.sync_to_global();
   }
 
   #[inline]
-  pub fn sync_to_global(&self) {
+  fn sync_to_global(&self) {
     let std = self.std.as_ref().as_ptr().cast_mut();
     let dst = self.dst.as_ref().as_ptr().cast_mut();
 
@@ -163,10 +163,6 @@ pub(crate) static TZ_STATE: Lock<TzState<'static>> = Lock::new(TzState::new());
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_tzset() {
-  let e = env::rs_getenv(c"TZ".as_ptr());
-  let tz = if e.is_null() { None } else { Some(unsafe { CStr::from_ptr(e) }) };
-
   let state = &mut TZ_STATE.lock();
-  state.tzset(tz);
-  state.sync_to_global();
+  state.tzset();
 }

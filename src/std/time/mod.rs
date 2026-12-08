@@ -301,11 +301,10 @@ pub extern "C" fn rs_mktime(arg: *mut tm) -> time_t {
     return -1;
   }
 
-  tzset::rs_tzset();
-
-  let state = &tzset::TZ_STATE.lock();
-
   let arg = unsafe { &mut *arg };
+
+  let state = &mut tzset::TZ_STATE.lock();
+  state.tzset();
 
   match inner_mktime(arg, Some(state)) {
     | Ok(sec) => sec,

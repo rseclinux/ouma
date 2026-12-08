@@ -1,4 +1,6 @@
 #include "common.h"
+#include <cstdlib>
+#include <ctime>
 #include <gtest/gtest.h>
 
 typedef int64_t rs_time_t;
@@ -109,6 +111,47 @@ TEST(tzset, kyiv)
 
   ASSERT_STREQ("UTC", rs_tzname[0]);
   ASSERT_STREQ("", rs_tzname[1]);
+}
+
+TEST(asctime, euromaidan)
+{
+  rs_tm t = { .tm_mday = 21, .tm_mon = 10, .tm_year = 2013 - 1900 };
+  ASSERT_NE(rs_asctime(&t), nullptr);
+  ASSERT_STREQ("Sun Nov 21 00:00:00 2013\n", rs_asctime(&t));
+}
+
+TEST(asctime_r, euromaidan)
+{
+  char buf[26];
+
+  rs_tm t = { .tm_mday = 22, .tm_mon = 01, .tm_year = 2014 - 1900 };
+  ASSERT_NE(rs_asctime_r(&t, buf), nullptr);
+  ASSERT_STREQ("Sun Feb 22 00:00:00 2014\n", rs_asctime_r(&t, buf));
+}
+
+TEST(ctime, euromaidan)
+{
+  rs_time_t gem = 1384992000;
+
+  rs_setenv("TZ", "Europe/Kyiv", 1);
+
+  ASSERT_NE(rs_ctime(&gem), nullptr);
+  ASSERT_STREQ(rs_ctime(&gem), "Thu Nov 21 02:00:00 2013\n");
+
+  rs_clearenv();
+}
+
+TEST(ctime_r, euromaidan)
+{
+  char buf[26];
+  rs_time_t gem = 1393027200;
+
+  rs_setenv("TZ", "Europe/Kyiv", 1);
+
+  ASSERT_NE(rs_ctime_r(&gem, buf), nullptr);
+  ASSERT_STREQ(rs_ctime_r(&gem, buf), "Sat Feb 22 02:00:00 2014\n");
+
+  rs_clearenv();
 }
 
 TEST(gmtime, key_years)

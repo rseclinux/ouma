@@ -7,9 +7,10 @@
 use {
   crate::{
     std::errno,
+    support::string::cbuf::CBufWriter,
     types::{c_char, c_int, c_long, time_t}
   },
-  core::{cell::SyncUnsafeCell, ptr},
+  core::{cell::SyncUnsafeCell, fmt::Write, ptr, slice},
   tz::timezone::TransitionRule
 };
 
@@ -313,6 +314,80 @@ fn inner_mktime<'a>(
   update_from_seconds(seconds, tm)?;
 
   Ok(seconds)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_asctime(tmp: *const tm) -> *mut c_char {
+  static BUF: SyncUnsafeCell<[u8; 26]> = SyncUnsafeCell::new([0; 26]);
+  let buf = unsafe { &mut *BUF.get() };
+  rs_asctime_r(tmp, buf.as_mut_ptr().cast())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_asctime_r(
+  tmp: *const tm,
+  buf: *mut c_char
+) -> *mut c_char {
+  const WDAY_NAME: [&str; 7] =
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MON_NAME: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+    "Nov", "Dec"
+  ];
+
+  if tmp.is_null() || buf.is_null() {
+    return ptr::null_mut();
+  }
+
+  let tm = unsafe { &*tmp };
+  let buf = unsafe { slice::from_raw_parts_mut(buf as *mut u8, 26) };
+
+  let mut writer = CBufWriter::new(buf);
+
+  let Some(y) = tm.tm_year.checked_add(1900) else {
+    return ptr::null_mut();
+  };
+
+  if write!(
+    &mut writer,
+    "{:.3} {:.3}{:3} {:02}:{:02}:{:02} {}\n\0",
+    WDAY_NAME[tm.tm_wday as usize],
+    MON_NAME[tm.tm_mon as usize],
+    tm.tm_mday,
+    tm.tm_hour,
+    tm.tm_min,
+    tm.tm_sec,
+    y
+  )
+  .is_err()
+  {
+    return ptr::null_mut();
+  }
+
+  let w = writer.get_written();
+
+  let r = &mut buf[..w];
+
+  r.as_mut_ptr().cast()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_ctime(timep: *const time_t) -> *mut c_char {
+  static BUF: SyncUnsafeCell<[u8; 26]> = SyncUnsafeCell::new([0; 26]);
+  let buf = unsafe { &mut *BUF.get() };
+  rs_ctime_r(timep, buf.as_mut_ptr().cast())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_ctime_r(
+  timep: *const time_t,
+  buf: *mut c_char
+) -> *mut c_char {
+  let mut tm = tm::new();
+  if rs_localtime_r(timep, &mut tm).is_null() {
+    return ptr::null_mut();
+  }
+  rs_asctime_r(&tm, buf)
 }
 
 #[unsafe(no_mangle)]

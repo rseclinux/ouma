@@ -6,7 +6,7 @@ members = ["ouma", "libc_shared", "libc_static"]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.100.0"
-license = "AGPLv3"
+license = "LGPLv3"
 
 [workspace.dependencies]
 allocator-api2 = { version = "0.4", default-features = false, features = ["alloc"] }

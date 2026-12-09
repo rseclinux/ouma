@@ -10,8 +10,8 @@ We could of course write this in C or C++, Rust is more explicit about usage of 
 ouma utilizes such semantics, makes code to use safe `slice` types, using monadic error handling for correct C FFI interop and handling errors appropriately, minimizes use of raw pointers and pointer arithmetic (in practice ouma uses unsafe for converting pointers to slices, assembly, raw pointer arithmetic in C string routines such as `strlen`, usage of platform-specific implementations such as extraction of `long double` bytes from va_list, va_list manipulation, mutating global variables such as `errno`, `optarg`).
 Another nice feature of Rust is it's standard library, the `core` crate is rich, it has good portion of data structures, methods, containers which eases the development and helping preserving correctness of libc overall. And don't let me begin with the notorious borrow checker and explicit lifetime declarations.
 
-## Why AGPLv3?
-Lots of userspace libc implementations have been using non-free licenses such as MIT that allow to keep modifications in private, abusing copyright, parasitizing on free and libre software, [locking down consumer devices using free and libre software](https://en.wikipedia.org/wiki/Tivoization). GPLv3 and AGPLv3 have been created to fight such cases and keep free software to be free as freedom and not as free as beer in the bar. rsec GNU/Linux-libre opposes any usage of it's components in proprietary software, locked down hardware that restrict user's freedom, "AI"/LLM training without attribution.
+## Why LGPLv3?
+Lots of userspace libc implementations have been using permissive licenses such as MIT that allow to keep modifications in private, abusing copyright, parasitizing on free and libre software, [locking down consumer devices using free and libre software](https://en.wikipedia.org/wiki/Tivoization). GPLv3, LGPLv3 and AGPLv3 have been created to fight such cases and keep free software to be free as freedom and not as free as beer in the bar. rsec GNU/Linux-libre opposes any usage of it's components in proprietary software, locked down hardware that restrict user's freedom, "AI"/LLM training without attribution.
 
 ## The state of the project
 As of October 29th, 2026, ouma has full locale support, full support of
@@ -29,15 +29,15 @@ You can either contribute code to the project or make a small donation to the [m
 
 USDT TRC-20 address:
 ```
-TEjkDNLknThmhM1dPsLJiSR6M3nGuM3FgV
+TYkhDUVRxnre7HK7SxmvwoFBwZeps8hdGr
 ```
 
 BTC address:
 ```
-bc1qpjgnefrz40vqm235mrccj5p8jnaz86vpt3zzpq
+bc1qff6q95z5y7hheq768f4624ugr4xvn2xmddpa6v
 ```
 
 ETH address:
 ```
-0x5907925669EDA3a48f49844243C8fD4218ddF64e
+0x24CBbc77eAF6c7AA57a893e846cfA0e6DbFd109B
 ```

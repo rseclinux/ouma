@@ -136,7 +136,7 @@ strength to achieve means to an end because of people who supported me:
  - viebsd
  - libredove
  - swagtoy
- - schizo from Stavropol
+ - schizo from Kislovodsk
  - Korean schizo who abused his meds
 
  Thank You!

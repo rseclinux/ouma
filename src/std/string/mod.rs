@@ -4,11 +4,7 @@ pub mod static_data;
 use {
   crate::{
     std::stdlib,
-    support::{
-      algorithm::twoway::{self, twoway},
-      locale,
-      string::error
-    },
+    support::{algorithm::twoway, locale, string::error},
     types::{c_char, c_int, c_uchar, locale_t, size_t}
   },
   core::{cell::SyncUnsafeCell, cmp::Ordering, ffi::c_void, ptr, slice},
@@ -121,10 +117,11 @@ pub extern "C" fn rs_memmem(
   let h = unsafe { slice::from_raw_parts(haystack as *const u8, hlen) };
   let n = unsafe { slice::from_raw_parts(needle as *const u8, nlen) };
 
-  match twoway(h, n) {
-    | Some(result) => result.as_ptr().cast_mut().cast(),
-    | None => ptr::null_mut()
-  }
+  let cmp: twoway::DummyTwoWayCmp<u8> = twoway::DummyTwoWayCmp::new();
+
+  twoway::twoway(h, n, &cmp)
+    .and_then(|r| Some(r.as_ptr().cast_mut().cast()))
+    .unwrap_or(ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -585,10 +582,12 @@ pub extern "C" fn rs_strstr(
   let hlen = rs_strlen(haystack);
   let h = unsafe { slice::from_raw_parts(haystack, hlen) };
   let n = unsafe { slice::from_raw_parts(needle, nlen) };
-  match twoway::twoway(h, n) {
-    | Some(x) => x.as_ptr().cast_mut(),
-    | None => ptr::null_mut()
-  }
+
+  let cmp: twoway::DummyTwoWayCmp<c_char> = twoway::DummyTwoWayCmp::new();
+
+  twoway::twoway(h, n, &cmp)
+    .and_then(|r| Some(r.as_ptr().cast_mut().cast()))
+    .unwrap_or(ptr::null_mut())
 }
 
 #[repr(C)]

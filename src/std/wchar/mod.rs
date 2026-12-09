@@ -538,10 +538,12 @@ pub extern "C" fn rs_wcsstr(
   let hlen = rs_wcslen(haystack);
   let h = unsafe { slice::from_raw_parts(haystack, hlen) };
   let n = unsafe { slice::from_raw_parts(needle, nlen) };
-  match twoway::twoway(h, n) {
-    | Some(x) => x.as_ptr().cast_mut(),
-    | None => ptr::null_mut()
-  }
+
+  let cmp: twoway::DummyTwoWayCmp<wchar_t> = twoway::DummyTwoWayCmp::new();
+
+  twoway::twoway(h, n, &cmp)
+    .and_then(|r| Some(r.as_ptr().cast_mut().cast()))
+    .unwrap_or(ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]

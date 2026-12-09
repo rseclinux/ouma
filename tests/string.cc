@@ -47,6 +47,8 @@ extern "C"
   const char* rs_strerrorname_np(int errnum);
   const char* rs_strerrordesc_np(int errnum);
   int rs_strverscmp(const char* s1, const char* s2);
+  char* rs_strcasestr(const char*, const char*);
+  char* rs_strcasestr_l(const char*, const char*, ouma_locale_t);
 }
 
 TEST(memccpy, null)
@@ -1160,4 +1162,39 @@ TEST(strverscmp, order)
         ASSERT_EQ(0, rs_strverscmp(strings[i], strings[j]));
     }
   }
+}
+
+TEST(strcasestr, examples)
+{
+  REVERT_TO_C_LOCALE();
+
+  const char* str = (const char*)0x42;
+  ASSERT_EQ(str, rs_strcasestr(str, ""));
+
+  str = "HeLlO wOrLd";
+  ASSERT_EQ(str + 2, rs_strcasestr(str, "ll"));
+  ASSERT_EQ(str + 4, rs_strcasestr(str, "o worl"));
+  ASSERT_EQ(str + 6, rs_strcasestr(str, "world"));
+  ASSERT_EQ(str + 10, rs_strcasestr(str, "d"));
+  ASSERT_EQ(NULL, rs_strcasestr(str, "word"));
+  ASSERT_EQ(NULL, rs_strcasestr(str, "world!"));
+}
+
+TEST(strcasestr, ukrainian)
+{
+  ouma_locale_t locale = rs_newlocale(RS_LC_CTYPE_MASK, "uk_UA.UTF-8", nullptr);
+  ASSERT_NE(locale, nullptr);
+
+  const char* str = (const char*)0x42;
+  ASSERT_EQ(str, rs_strcasestr_l(str, "", locale));
+
+  str = "ПрИвІт СвІтЕ";
+  ASSERT_EQ(str + 4, rs_strcasestr_l(str, "ив", locale));
+  ASSERT_EQ(str + 10, rs_strcasestr_l(str, "т св", locale));
+  ASSERT_EQ(str + 13, rs_strcasestr_l(str, "світ", locale));
+  ASSERT_EQ(str + 21, rs_strcasestr_l(str, "е", locale));
+  ASSERT_EQ(NULL, rs_strcasestr_l(str, "сіт", locale));
+  ASSERT_EQ(NULL, rs_strcasestr_l(str, "світе!", locale));
+
+  rs_freelocale(locale);
 }

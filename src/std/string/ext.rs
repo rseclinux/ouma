@@ -1,11 +1,60 @@
 use {
   super::static_data,
   crate::{
-    support::string::verscmp::verscmp,
-    types::{c_char, c_int}
+    support::{locale, string::verscmp::verscmp},
+    types::{c_char, c_int, locale_t}
   },
-  core::{ptr, slice}
+  core::{ptr, slice, str}
 };
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_strcasestr(
+  haystack: *const c_char,
+  needle: *const c_char
+) -> *mut c_char {
+  rs_strcasestr_l(haystack, needle, locale::get_thread_locale_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_strcasestr_l(
+  haystack: *const c_char,
+  needle: *const c_char,
+  locale: locale_t<'static>
+) -> *mut c_char {
+  let nlen = super::rs_strlen(needle);
+
+  if nlen == 0 {
+    return haystack.cast_mut();
+  }
+
+  let locale = locale::get_real_locale(locale);
+
+  get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+  let hlen = super::rs_strlen(haystack);
+  let h = unsafe {
+    str::from_utf8_unchecked(slice::from_raw_parts(haystack as *const u8, hlen))
+  };
+  let n = unsafe {
+    str::from_utf8_unchecked(slice::from_raw_parts(needle as *const u8, nlen))
+  };
+
+  for (i, _) in h.char_indices() {
+    let mut hc = h[i..].chars();
+    let found = n.chars().all(|x| match hc.next() {
+      | Some(y) => {
+        (ctype.casemap.tolower)(x as u32) == (ctype.casemap.tolower)(y as u32)
+      },
+      | None => false
+    });
+    if found {
+      let res = &h[i..];
+      return res.as_ptr().cast_mut().cast();
+    }
+  }
+
+  ptr::null_mut()
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_strverscmp(

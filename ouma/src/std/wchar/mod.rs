@@ -145,8 +145,12 @@ pub extern "C" fn rs_wmemset(
     return s;
   }
 
-  let sl = unsafe { slice::from_raw_parts_mut(s, n) };
-  sl.fill(c);
+  for i in 0..n {
+    unsafe {
+      s.add(i).write_volatile(c);
+    }
+  }
+
   s
 }
 

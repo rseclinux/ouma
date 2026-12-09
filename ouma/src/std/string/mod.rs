@@ -177,6 +177,7 @@ pub extern "C" fn rs_memset(
       d.add(i).write_volatile(val);
     }
   }
+
   s
 }
 

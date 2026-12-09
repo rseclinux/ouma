@@ -1,6 +1,7 @@
 pub mod cbuf;
 pub mod conversion;
 pub mod error;
+pub mod verscmp;
 
 use {
   allocation::{borrow::Cow, ffi::CString},

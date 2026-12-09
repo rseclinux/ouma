@@ -46,6 +46,7 @@ extern "C"
   size_t rs_strlcpy(char*, const char* t, size_t);
   const char* rs_strerrorname_np(int errnum);
   const char* rs_strerrordesc_np(int errnum);
+  int rs_strverscmp(const char* s1, const char* s2);
 }
 
 TEST(memccpy, null)
@@ -1123,4 +1124,40 @@ TEST(strndup, hello)
   char* copy = rs_strndup("Hello, world", 5);
   ASSERT_STREQ("Hello", copy);
   rs_free(copy);
+}
+
+TEST(strverscmp, order)
+{
+  const char* strings[] = {
+    "",
+
+    "000",
+    "00",
+    "01",
+    "010",
+    "09",
+    "0",
+    "1",
+    "2.6.20",
+    "2.6.21",
+    "9",
+    "10",
+
+    // From https://sourceware.org/bugzilla/show_bug.cgi?id=9913.
+    "B0075022800016.gbp.corp.com",
+    "B007502280067.gbp.corp.com",
+    "B007502357019.GBP.CORP.COM",
+  };
+  for (size_t i = 0; i < std::size(strings); ++i) {
+    for (size_t j = 0; j < std::size(strings); ++j) {
+      SCOPED_TRACE(i);
+      SCOPED_TRACE(j);
+      if (i < j)
+        ASSERT_GT(0, rs_strverscmp(strings[i], strings[j]));
+      else if (i > j)
+        ASSERT_LT(0, rs_strverscmp(strings[i], strings[j]));
+      else
+        ASSERT_EQ(0, rs_strverscmp(strings[i], strings[j]));
+    }
+  }
 }

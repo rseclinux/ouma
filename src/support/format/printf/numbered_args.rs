@@ -14,8 +14,8 @@ use {
   num_traits::ConstZero
 };
 
-// Wire this up to sysconf
-pub const NUMBERED_ARG_MAX: usize = 1024;
+// TODO: Wire this up to sysconf
+pub const NUMBERED_ARG_MAX: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NumArgKind {

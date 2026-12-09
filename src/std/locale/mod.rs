@@ -1,15 +1,15 @@
 use {
   crate::{
-    std::errno,
+    std::stdlib::env,
     support::locale::{self, LocaleObject},
     types::{c_char, c_int, intptr_t, locale_t}
   },
-  allocation::sync::Arc,
-  allocator_api2::boxed::Box,
-  core::{ffi, ptr}
+  allocation::{borrow::Cow, ffi::CString, sync::Arc},
+  core::{ffi::CStr, ptr}
 };
 
 mod available;
+pub mod posix;
 
 pub const LC_CTYPE: c_int = 0;
 pub const LC_NUMERIC: c_int = 1;
@@ -99,11 +99,40 @@ impl lconv {
 }
 
 #[inline]
-fn inherit<T: LocaleObject>(
+pub(super) fn inherit<T: LocaleObject>(
   lhs: &mut Option<Arc<T>>,
   rhs: &Option<Arc<T>>
 ) {
   *lhs = rhs.clone();
+}
+
+#[inline]
+fn inner_getenv<'a>(name: &CStr) -> Option<&'a CStr> {
+  let ptr = env::rs_getenv(name.as_ptr());
+  if ptr.is_null() { None } else { Some(unsafe { CStr::from_ptr(ptr) }) }
+}
+
+#[inline]
+pub(super) fn get_from_env<'a>(category: usize) -> Option<&'a CStr> {
+  const CATEGORY_NAMES: [&CStr; 7] = [
+    c"LC_CTYPE",
+    c"LC_NUMERIC",
+    c"LC_TIME",
+    c"LC_COLLATE",
+    c"LC_MONETARY",
+    c"LC_MESSAGES",
+    c"LC_ALL"
+  ];
+
+  if let Some(found) = inner_getenv(CATEGORY_NAMES[category]) {
+    return Some(found);
+  }
+
+  if let Some(found) = inner_getenv(c"LANG") {
+    return Some(found);
+  }
+
+  None
 }
 
 #[unsafe(no_mangle)]
@@ -119,11 +148,11 @@ pub extern "C" fn rs_localeconv_l(locale: locale_t<'static>) -> *mut lconv {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn rs_setlocale(
+pub extern "C" fn rs_setlocale(
   category: c_int,
   locale: *const c_char
 ) -> *mut c_char {
-  let mut locales: [Option<&'static ffi::CStr>; 7] = [
+  let mut locales: [Option<Cow<'static, CStr>>; 7] = [
     None, // LC_CTYPE
     None, // LC_NUMERIC
     None, // LC_TIME
@@ -140,178 +169,52 @@ extern "C" fn rs_setlocale(
     return locale::get_global_locale().querylocale(category);
   }
 
-  let locale = unsafe { ffi::CStr::from_ptr(locale) };
-  if locale.is_empty() {
-    locales[category as usize] = Some(c"C"); // TODO: get from environment
+  let locale = unsafe { CStr::from_ptr(locale) };
+
+  let name_bytes = locale.to_bytes();
+
+  if name_bytes.contains(&b'/') {
+    for (i, cat) in name_bytes.splitn(6, |&b| b == b'/').enumerate() {
+      // .to_bytes() from CStr guarantees that there will be no
+      // nul terminator
+      let cstr = unsafe { CString::from_vec_unchecked(cat.to_vec()) };
+      locales[i] = Some(Cow::Owned(cstr));
+    }
   } else {
-    locales[category as usize] = Some(locale);
+    if locale.is_empty() {
+      locales[category as usize] =
+        get_from_env(category as usize).and_then(|c| Some(Cow::Borrowed(c)));
+    } else {
+      locales[category as usize] = Some(Cow::Borrowed(locale));
+    }
   }
+
+  let mut newloc = locale::Locale::new();
+
+  let base = locale::get_global_locale();
+
+  inherit(&mut newloc.collate, &base.collate);
+  inherit(&mut newloc.ctype, &base.ctype);
+  inherit(&mut newloc.messages, &base.messages);
+  inherit(&mut newloc.monetary, &base.monetary);
+  inherit(&mut newloc.numeric, &base.numeric);
+  inherit(&mut newloc.time, &base.time);
 
   for (c, lc) in locales.iter().enumerate() {
     if let Some(l) = lc {
-      if !available::AVAILABLE_LOCALES.contains(&&l) {
+      let r = l.as_ref();
+      if !available::AVAILABLE_LOCALES.contains(&r) {
         return ptr::null_mut();
       }
-
-      let mut newloc = locale::Locale::new();
-
-      let base = locale::get_global_locale();
-
-      inherit(&mut newloc.collate, &base.collate);
-      inherit(&mut newloc.ctype, &base.ctype);
-      inherit(&mut newloc.messages, &base.messages);
-      inherit(&mut newloc.monetary, &base.monetary);
-      inherit(&mut newloc.numeric, &base.numeric);
-      inherit(&mut newloc.time, &base.time);
 
       if newloc.setlocale(c as c_int, l).is_err() {
         return ptr::null_mut();
       }
-
-      newloc.update_strings();
-
-      locale::set_global_locale(newloc);
     }
   }
+
+  newloc.update_strings();
+  locale::set_global_locale(newloc);
 
   locale::get_global_locale().querylocale(category)
-}
-
-#[inline]
-fn newlocale_inner(
-  mask: c_int,
-  name: *const c_char,
-  base: locale_t<'static>
-) -> Result<locale_t<'static>, c_int> {
-  if mask == 0 || name.is_null() {
-    return Err(errno::EINVAL);
-  }
-
-  let name = unsafe { ffi::CStr::from_ptr(name) };
-
-  let env: Option<&'static ffi::CStr> = Some(c"C"); // TODO: get from environment
-
-  let name = if name.is_empty() {
-    if let Some(e) = env { e } else { c"C" }
-  } else {
-    name
-  };
-
-  let base = if base.is_null() {
-    locale::get_thread_locale()
-  } else {
-    locale::get_real_locale(base)
-  };
-
-  let mut newloc =
-    Box::try_new(locale::Locale::new()).map_err(|_| errno::ENOMEM)?;
-
-  inherit(&mut newloc.collate, &base.collate);
-  inherit(&mut newloc.ctype, &base.ctype);
-  inherit(&mut newloc.messages, &base.messages);
-  inherit(&mut newloc.monetary, &base.monetary);
-  inherit(&mut newloc.numeric, &base.numeric);
-  inherit(&mut newloc.time, &base.time);
-
-  if (mask & LC_COLLATE_MASK) != 0 {
-    locale::set_slot(&mut newloc.collate, name)?;
-  }
-  if (mask & LC_CTYPE_MASK) != 0 {
-    locale::set_slot(&mut newloc.ctype, name)?;
-  }
-  if (mask & LC_MESSAGES_MASK) != 0 {
-    locale::set_slot(&mut newloc.messages, name)?;
-  }
-  if (mask & LC_MONETARY_MASK) != 0 {
-    locale::set_slot(&mut newloc.monetary, name)?;
-  }
-  if (mask & LC_NUMERIC_MASK) != 0 {
-    locale::set_slot(&mut newloc.numeric, name)?;
-  }
-  if (mask & LC_TIME_MASK) != 0 {
-    locale::set_slot(&mut newloc.time, name)?;
-  }
-
-  newloc.update_strings();
-
-  Ok(Box::into_raw(newloc))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_newlocale(
-  mask: c_int,
-  locale: *const c_char,
-  base: locale_t<'static>
-) -> locale_t<'static> {
-  match newlocale_inner(mask, locale, base) {
-    | Ok(locale) => locale,
-    | Err(err) => {
-      errno::set_errno(err);
-      ptr::null_mut()
-    }
-  }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_freelocale(locale: locale_t<'static>) {
-  if locale.is_null() || locale == LC_GLOBAL_LOCALE {
-    return;
-  }
-
-  unsafe { drop(Box::from_raw(locale)) }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_duplocale(locale: locale_t<'static>) -> locale_t<'static> {
-  if locale.is_null() {
-    errno::set_errno(errno::EINVAL);
-    return ptr::null_mut();
-  }
-
-  let newloc = Box::try_new(locale::Locale::new());
-  let mut newloc = match newloc {
-    | Ok(n) => n,
-    | Err(_) => {
-      errno::set_errno(errno::ENOMEM);
-      return ptr::null_mut();
-    }
-  };
-
-  let base = locale::get_real_locale(locale);
-
-  inherit(&mut newloc.collate, &base.collate);
-  inherit(&mut newloc.ctype, &base.ctype);
-  inherit(&mut newloc.messages, &base.messages);
-  inherit(&mut newloc.monetary, &base.monetary);
-  inherit(&mut newloc.numeric, &base.numeric);
-  inherit(&mut newloc.time, &base.time);
-
-  newloc.update_strings();
-
-  Box::into_raw(newloc)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_uselocale(new: locale_t<'static>) -> locale_t<'static> {
-  let old = locale::get_thread_locale_ptr();
-
-  if !new.is_null() {
-    locale::set_thread_locale_ptr(new);
-  }
-
-  old
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_getlocalename_l(
-  category: c_int,
-  locale: locale_t<'static>
-) -> *const c_char {
-  if locale.is_null() || category < 0 || category > LC_ALL {
-    return ptr::null();
-  }
-
-  let locale = locale::get_real_locale(locale);
-
-  locale.querylocale(category)
 }

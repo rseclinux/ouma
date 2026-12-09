@@ -30,7 +30,7 @@ use {
   core::{cell::SyncUnsafeCell, ffi, fmt::Write, ptr}
 };
 
-const LOCALE_NAME_MAX: usize = 512;
+const LOCALE_NAME_MAX: usize = 256;
 
 pub trait LocaleObject: Default {
   fn setlocale(
@@ -312,13 +312,13 @@ impl<'a> Locale<'a> {
     let mut writer = CBufWriter::new(output.as_mut_slice());
     let r = write!(
       &mut writer,
-      "LC_COLLATE={};LC_CTYPE={};LC_MESSAGES={};LC_MONETARY={};LC_NUMERIC={};LC_TIME={}\0",
-      collate.to_bytes().escape_ascii(),
+      "{}/{}/{}/{}/{}/{}\0",
       ctype.to_bytes().escape_ascii(),
-      messages.to_bytes().escape_ascii(),
-      monetary.to_bytes().escape_ascii(),
       numeric.to_bytes().escape_ascii(),
-      time.to_bytes().escape_ascii()
+      time.to_bytes().escape_ascii(),
+      collate.to_bytes().escape_ascii(),
+      monetary.to_bytes().escape_ascii(),
+      messages.to_bytes().escape_ascii()
     );
 
     if r.is_err() {

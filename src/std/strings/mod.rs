@@ -28,7 +28,7 @@ pub extern "C" fn rs_bcopy(
   dst: *mut c_void,
   n: size_t
 ) {
-  string::rs_memcpy(dst, src, n);
+  string::rs_memmove(dst, src, n);
 }
 
 #[unsafe(no_mangle)]

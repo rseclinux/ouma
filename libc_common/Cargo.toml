@@ -1,0 +1,45 @@
+[package]
+name = "ouma"
+version = { workspace = true }
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+
+[features]
+default = ["full_locale"]
+full_locale = ["dep:bstr", "dep:icu_calendar", "dep:icu_casemap", "dep:icu_collator", "dep:icu_datetime", "dep:icu_decimal", "dep:icu_experimental", "dep:icu_locale", "dep:icu_properties", "dep:icu_provider", "dep:icu_time", "dep:strum", "dep:strum_macros"]
+use_futex_lock = []
+
+[dependencies]
+allocator-api2 = { workspace = true }
+argon2 = { workspace = true }
+atomic_refcell = { workspace = true }
+base64ct = { workspace = true }
+bnum = { workspace = true }
+bstr = { workspace = true, optional = true }
+dlmalloc = { workspace = true }
+icu_calendar = { workspace = true, optional = true }
+icu_casemap = { workspace = true, optional = true }
+icu_collator = { workspace = true, optional = true }
+icu_datetime = { workspace = true, optional = true }
+icu_decimal = { workspace = true, optional = true }
+icu_experimental = { workspace = true, optional = true }
+icu_locale = { workspace = true, optional = true }
+icu_properties = { workspace = true, optional = true }
+icu_provider = { workspace = true, optional = true }
+icu_time = { workspace = true, optional = true }
+libm = { workspace = true }
+lock_api = { workspace = true }
+num-traits = { workspace = true }
+paste = { workspace = true }
+pbkdf2 = { workspace = true }
+rbitset = { workspace = true }
+sha-crypt = { workspace = true }
+smallvec = { workspace = true }
+strum = { workspace = true, optional = true }
+strum_macros = { workspace = true, optional = true }
+tz-rs = { workspace = true }
+tzdb = { workspace = true }
+tzdb_data = { workspace = true }
+yescrypt = { workspace = true }
+zeroize = { workspace = true }

@@ -128,3 +128,15 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Thanks to real people
+Well, when I was writing this libc I was living in poverty and yet I have enough
+strength to achieve means to an end because of people who supported me:
+ - my girlfriend
+ - viebsd
+ - libredove
+ - swagtoy
+ - schizo from Stavropol
+ - Korean schizo who abused his meds
+
+ Thank You!

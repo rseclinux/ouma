@@ -26,13 +26,13 @@ shared = []
 static = []
 
 [dependencies]
-allocator-api2 = { workspace = true }
-argon2 = { workspace = true }
-atomic_refcell = { workspace = true }
-base64ct = { workspace = true }
-bnum = { workspace = true }
+allocator-api2.workspace = true
+argon2.workspace = true
+atomic_refcell.workspace = true
+base64ct.workspace = true
+bnum.workspace = true
 bstr = { workspace = true, optional = true }
-dlmalloc = { workspace = true }
+dlmalloc.workspace = true
 icu_calendar = { workspace = true, optional = true }
 icu_casemap = { workspace = true, optional = true }
 icu_collator = { workspace = true, optional = true }
@@ -43,18 +43,18 @@ icu_locale = { workspace = true, optional = true }
 icu_properties = { workspace = true, optional = true }
 icu_provider = { workspace = true, optional = true }
 icu_time = { workspace = true, optional = true }
-libm = { workspace = true }
-lock_api = { workspace = true }
-num-traits = { workspace = true }
-paste = { workspace = true }
-pbkdf2 = { workspace = true }
-rbitset = { workspace = true }
-sha-crypt = { workspace = true }
-smallvec = { workspace = true }
+libm.workspace = true
+lock_api.workspace = true
+num-traits.workspace = true
+paste.workspace = true
+pbkdf2.workspace = true
+rbitset.workspace = true
+sha-crypt.workspace = true
+smallvec.workspace = true
 strum = { workspace = true, optional = true }
 strum_macros = { workspace = true, optional = true }
-tz-rs = { workspace = true }
-tzdb = { workspace = true }
-tzdb_data = { workspace = true }
-yescrypt = { workspace = true }
-zeroize = { workspace = true }
+tz-rs.workspace = true
+tzdb.workspace = true
+tzdb_data.workspace = true
+yescrypt.workspace = true
+zeroize.workspace = true

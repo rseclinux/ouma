@@ -169,8 +169,14 @@ pub extern "C" fn rs_memset(
     return s;
   }
 
-  let sl = unsafe { slice::from_raw_parts_mut(s as *mut u8, n) };
-  sl.fill(c as u8);
+  let d = s as *mut u8;
+  let val = c as u8;
+
+  for i in 0..n {
+    unsafe {
+      d.add(i).write_volatile(val);
+    }
+  }
   s
 }
 

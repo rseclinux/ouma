@@ -5,7 +5,7 @@ use {
   crate::{
     std::stdlib,
     support::{algorithm::twoway, locale, string::error},
-    types::{c_char, c_int, c_uchar, locale_t, size_t}
+    types::{c_char, c_int, c_uchar, locale_t, size_t, ssize_t}
   },
   core::{cell::SyncUnsafeCell, cmp::Ordering, ffi::c_void, ptr, slice},
   rbitset::BitSet256
@@ -775,6 +775,29 @@ pub extern "C" fn rs_strdup(s: *const c_char) -> *mut c_char {
   }
   rs_memcpy(c.cast::<c_void>(), s.cast::<c_void>(), len);
   c
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_swab(
+  src: *const c_void,
+  dst: *mut c_void,
+  nbytes: ssize_t
+) {
+  let mut nbytes = nbytes;
+  let mut src = src as *const u8;
+  let mut dst = dst as *mut u8;
+  while nbytes >= 2 {
+    unsafe {
+      let t = *src;
+      src = src.offset(1);
+      *dst = *src;
+      src = src.offset(1);
+      dst = dst.offset(1);
+      *dst = t;
+      dst = dst.offset(1);
+    }
+    nbytes -= 2;
+  }
 }
 
 // do strsignal

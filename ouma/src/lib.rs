@@ -41,3 +41,9 @@ mod panic;
 mod std;
 mod support;
 mod types;
+
+cfg_if! {
+    if #[cfg(not(any(feature = "shared", feature = "static")))] {
+        compile_error!("Please choose the type of C library");
+    }
+}

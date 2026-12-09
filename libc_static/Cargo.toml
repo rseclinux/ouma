@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-ouma = { path = "../ouma" }
+ouma = { path = "../ouma", features = ["static"] }
 
 [lib]
 crate-type = ["staticlib"]

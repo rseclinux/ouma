@@ -3,7 +3,7 @@ resolver = "3"
 members = ["ouma", "libc_shared", "libc_static"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.0.1"
 edition = "2024"
 rust-version = "1.100.0"
 license = "LGPLv3"

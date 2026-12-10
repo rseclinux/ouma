@@ -41,7 +41,14 @@ To build ouma you need:
  c++ -std=c++23 -Itests tests/*.cc -lgtest -lgtest_main target/[your build target]/[build profile]/libc.a -o target/run_tests
 ./target/run_tests
  ```
- 
+
+# Generating C header
+For now ouma does not have headers, this showstopper will be fixed shortly, but for now you have to use the following:
+```
+cbindgen --lang=c --crate ouma --output ouma.h
+```
+**IMPORTANT NOTE:** the `rs_` prefix is temporary and it will be removed in newer releases.
+
 ## How can I help rsec GNU+Linux's ouma?
 You can either contribute code to the project or make a small donation to the [main developer](mailto:theexanori@gmail.com)
 

@@ -207,6 +207,7 @@ fn inner_localtime<'a>(
   if is_gmtime {
     result.tm_gmtoff = 0;
     result.tm_zone = c"UTC".as_ptr();
+    result.tm_is_dst = 0;
   } else {
     let lt = tz.find_local_time_type(timer).map_err(|_| errno::EOVERFLOW)?;
     let off = lt.ut_offset();
@@ -409,7 +410,7 @@ pub extern "C" fn rs_gmtime_r(
   timer: *const time_t,
   buf: *mut tm
 ) -> *mut tm {
-  if buf.is_null() || buf.is_null() {
+  if timer.is_null() || buf.is_null() {
     return ptr::null_mut();
   }
 
@@ -435,7 +436,7 @@ pub extern "C" fn rs_localtime_r(
   timer: *const time_t,
   buf: *mut tm
 ) -> *mut tm {
-  if buf.is_null() || buf.is_null() {
+  if timer.is_null() || buf.is_null() {
     return ptr::null_mut();
   }
 

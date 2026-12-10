@@ -14,17 +14,35 @@ Another nice feature of Rust is it's standard library, the `core` crate is rich,
 Lots of userspace libc implementations have been using permissive licenses such as MIT that allow to keep modifications in private, abusing copyright, parasitizing on free and libre software, [locking down consumer devices using free and libre software](https://en.wikipedia.org/wiki/Tivoization). GPLv3, LGPLv3 and AGPLv3 have been created to fight such cases and keep free software to be free as freedom and not as free as beer in the bar. rsec GNU/Linux-libre opposes any usage of it's components in proprietary software, locked down hardware that restrict user's freedom, "AI"/LLM training without attribution.
 
 ## The state of the project
-As of October 29th, 2026, ouma has full locale support, full support of
-multibyte routines such as mbrtowc, wcrtomb and routines listed in uchar.h
-with UTF-8 and ASCII support (it can be extended, thanks to modular design
-of locale engine), fully implemented strol, strtoul, strtod, strtold with
-use of faster conversion algorithms, full sscanf and swscanf implementations,
-full snprintf, swprintf and sprintf implementations, C wrappers for GlobalAlloc
-such as malloc, calloc, free, realloc, usage of hardened memory allocator called
-[Scudo](https://llvm.org/docs/ScudoHardenedAllocator.html). Algorithmic functions
-like qsort.
+As of December 10th, 2026, ouma has full locale support, has full implementation of printf, scanf, strfmon routines. ouma features modern password hashing stack
+that includes argon2, yescrypt, pbkdf2 and classic sha256/512. ouma has high perfomance implementations of printf float format, strtod, qsort, strstr which
+are done using safe Rust. ouma got landed support for timezones and clock conversions such as localtime, mktime and GMT-only versions such as gmtime and timegm,
+all timezones are built-in libc, no file loading is needed. ouma has miscellaneous routines, such as hsearch, tsearch, basename, dirname, assert. Finally, ouma
+can be built with LTO, intstrumented with Control Flow Integrity and run with said sanitizer.
 
-## How can I help rsec GNU/Linux-libre's ouma?
+## Building ouma
+To build ouma you need:
+ - rustc >= 1.100
+ - rust-src component installed
+
+ The basic build command is:
+ ```
+ cargo build --target [your Linux target]
+ ```
+
+ The basic build command for non-dev version is:
+ ```
+ cargo build --target [your Linux target] --release
+ ```
+ 
+ ouma has rich testing suite, to run it you need Google Test installed.
+ To build and run test suite, use the following:
+ ```
+ c++ -std=c++23 -Itests tests/*.cc -lgtest -lgtest_main target/[your build target]/[build profile]/libc.a -o target/run_tests
+./target/run_tests
+ ```
+ 
+## How can I help rsec GNU+Linux's ouma?
 You can either contribute code to the project or make a small donation to the [main developer](mailto:theexanori@gmail.com)
 
 USDT TRC-20 address:

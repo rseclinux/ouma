@@ -67,6 +67,7 @@ pub type char32_t = u32;
 
 // POSIX types
 pub type time_t = i64;
+pub type off_t = i64;
 
 // Multi-Byte State
 #[repr(C)]

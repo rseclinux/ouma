@@ -2,11 +2,11 @@ use {
   crate::{
     std::{errno, stdio, stdlib::alloc},
     support::sync::Lock,
-    types::{c_int, mbstate_t, off_t}
+    types::{mbstate_t, off_t}
   },
   allocation::sync::Arc,
   allocator_api2::{boxed::Box, vec::Vec},
-  core::{mem, slice}
+  core::{mem, ptr, slice}
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -56,7 +56,11 @@ impl FileFlags {
   pub fn from_bytes(bytes: &[u8]) -> Result<Self, i32> {
     let mut mode = 0u8;
 
-    if !bytes.starts_with(&[b'a', b'r', b'w']) {
+    if bytes.is_empty() {
+      return Err(errno::EINVAL);
+    }
+
+    if !(bytes[0] == b'a' || bytes[0] == b'r' || bytes[0] == b'w') {
       return Err(errno::EINVAL);
     }
 
@@ -66,6 +70,7 @@ impl FileFlags {
 
     while let Some(ch) = bytes.get(idx).copied() {
       if ch == b'b' {
+        idx += 1;
         continue;
       }
 
@@ -97,7 +102,7 @@ impl FileFlags {
       idx += 1;
     }
 
-    if errs != 0 && main_count != 1 {
+    if errs != 0 || main_count != 1 {
       return Err(errno::EINVAL);
     }
 
@@ -174,7 +179,7 @@ pub(crate) enum BufferMode {
 
 impl BufferMode {
   #[inline]
-  pub fn from_raw(bufmode: c_int) -> Result<Self, i32> {
+  pub fn from_raw(bufmode: i32) -> Result<Self, i32> {
     match bufmode {
       | stdio::constants::_IOFBF => Ok(Self::Full),
       | stdio::constants::_IOLBF => Ok(Self::Line),
@@ -190,27 +195,16 @@ enum Buffer {
   Owned(*mut u8, usize)
 }
 
-impl Buffer {
-  #[inline]
-  pub fn is_owned(&self) -> bool {
-    matches!(self, Self::Owned(_, _))
-  }
-
-  #[inline]
-  pub fn is_borrowed(&self) -> bool {
-    matches!(self, Self::Borrowed(_, _))
-  }
-}
-
 #[repr(C)]
 pub(crate) struct FileHandle {
   inner: Box<dyn FileInner>,
   bufmode: BufferMode,
   buf: Buffer,
   buflen: usize,
-  bufpos: usize,
+  bufpos: usize,  // main buffer cursor
+  buffill: usize, // valid bytes in main buffer
   ungetc: Vec<u8>,
-  ungetclen: usize,
+  ungetcpos: usize, // ungetc buffer cursor
   ps: mbstate_t,
   flags: FileFlags,
   orientation: Option<FileOrientation>,
@@ -225,7 +219,7 @@ impl FileHandle {
   pub fn new(
     inner: Box<dyn FileInner>,
     buflen: usize,
-    bufmode: c_int,
+    bufmode: i32,
     mode: &[u8]
   ) -> Result<Self, i32> {
     let flags = FileFlags::from_bytes(mode)?;
@@ -244,8 +238,9 @@ impl FileHandle {
       buf,
       buflen,
       bufpos: 0,
+      buffill: 0,
       ungetc: Vec::new(),
-      ungetclen: 0,
+      ungetcpos: 0,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -289,7 +284,7 @@ impl FileHandle {
   }
 
   #[inline]
-  pub fn fileno(&self) -> Result<c_int, i32> {
+  pub fn fileno(&self) -> Result<i32, i32> {
     self.inner.get_fd()
   }
 
@@ -321,13 +316,13 @@ impl FileHandle {
   }
 
   #[inline]
-  pub fn eof(&self) -> c_int {
-    self.eof as c_int
+  pub fn eof(&self) -> i32 {
+    self.eof as i32
   }
 
   #[inline]
-  pub fn error(&self) -> c_int {
-    self.err as c_int
+  pub fn error(&self) -> i32 {
+    self.err as i32
   }
 
   #[inline]
@@ -342,7 +337,7 @@ impl FileHandle {
     mode: i32
   ) -> i32 {
     if mode != 0 && self.orientation.is_none() {
-      if mode > 1 {
+      if mode > 0 {
         self.orientation = Some(FileOrientation::Wide);
       } else {
         self.orientation = Some(FileOrientation::Narrow);
@@ -361,8 +356,8 @@ impl FileHandle {
   #[inline]
   pub fn flush(&mut self) -> Result<(), i32> {
     if self.reading() {
-      // TODO: handle unget*c
-      let count = self.buflen.checked_sub(self.bufpos).unwrap_or(0);
+      let count = self.buffill.saturating_sub(self.bufpos) +
+        self.ungetc.len().saturating_sub(self.ungetcpos);
 
       if count != 0 {
         match self.inner.seek_impl(-(count as off_t), SeekWhence::Current) {
@@ -375,10 +370,12 @@ impl FileHandle {
         }
       }
 
-      self.buflen = 0;
       self.bufpos = 0;
+      self.buffill = 0;
       self.prev_op = None;
       self.ps.reset();
+      self.ungetc.clear();
+      self.ungetcpos = 0;
 
       return Ok(());
     }
@@ -393,12 +390,11 @@ impl FileHandle {
       | Buffer::Owned(s, l) => unsafe { slice::from_raw_parts(s, l) }
     };
 
-    while self.buflen != 0 {
-      let end = self.bufpos + self.buflen;
-      let pending = &base[self.bufpos..end];
+    let mut written = 0usize;
+    while written < self.bufpos {
+      let pending = &base[written..self.bufpos];
 
-      let res = self.inner.write_impl(pending);
-      let amount = match res {
+      let amount = match self.inner.write_impl(pending) {
         | Ok(a) => a,
         | Err(e) => {
           self.err = true;
@@ -411,10 +407,10 @@ impl FileHandle {
         return Err(errno::EIO);
       }
 
-      self.buflen -= amount;
-      self.bufpos += amount;
+      written += amount;
     }
 
+    self.bufpos = 0;
     self.prev_op = None;
     self.ps.reset();
 
@@ -431,5 +427,60 @@ impl FileHandle {
     }
 
     flush_res.and(close_res)
+  }
+
+  #[inline]
+  pub fn setvbuf(
+    &mut self,
+    buf: *mut u8,
+    size: usize,
+    ty: i32
+  ) -> Result<(), i32> {
+    let ty = BufferMode::from_raw(ty)?;
+
+    if !buf.is_null() && size == 0 {
+      return Err(errno::EINVAL);
+    }
+
+    if buf.is_null() && size == 0 && ty != BufferMode::None {
+      self.bufmode = ty;
+      return Ok(());
+    }
+
+    if buf.is_null() && size != 0 && ty != BufferMode::None {
+      if let Buffer::Owned(p, _) = &self.buf {
+        let p: *mut u8 = alloc::rs_realloc((*p).cast(), size).cast();
+        if p.is_null() {
+          return Err(errno::ENOMEM);
+        }
+
+        self.buf = Buffer::Owned(p, size);
+        self.buflen = size;
+      } else {
+        let p: *mut u8 = alloc::rs_calloc(size, 1).cast();
+        if p.is_null() {
+          return Err(errno::ENOMEM);
+        }
+
+        self.buf = Buffer::Owned(p, size);
+        self.buflen = size;
+      }
+    } else {
+      if let Buffer::Owned(p, sz) = &self.buf {
+        alloc::rs_free_sized((*p).cast(), *sz);
+      }
+
+      if ty == BufferMode::None {
+        self.buf = Buffer::Borrowed(ptr::NonNull::<u8>::dangling().as_ptr(), 0);
+        self.buflen = 0;
+      } else {
+        self.buf = Buffer::Borrowed(buf, size);
+        self.buflen = size;
+      }
+    }
+
+    self.bufmode = ty;
+
+    Ok(())
   }
 }

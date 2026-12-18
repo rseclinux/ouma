@@ -30,6 +30,11 @@ impl<'f> ExtVaList<'f> {
   pub unsafe fn get_long_double_value(v: &mut VaList) -> c_longdouble {
     unsafe { get_long_double_value(core::mem::transmute(v)) }
   }
+
+  #[inline]
+  pub unsafe fn to_va_list(&mut self) -> &mut VaList<'f> {
+    unsafe { core::mem::transmute(self) }
+  }
 }
 
 impl<'f> Clone for ExtVaList<'f> {

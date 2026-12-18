@@ -1,5 +1,8 @@
 use {
-  crate::{support::ffi::va_list::ExtVaList, types::c_longdouble},
+  crate::{
+    support::{ffi::va_list::ExtVaList, float::f128::F128},
+    types::c_longdouble
+  },
   core::ffi::c_void
 };
 
@@ -14,10 +17,7 @@ pub struct ExtVaListInner {
 
 #[inline]
 pub unsafe fn get_long_double_value(args: &mut ExtVaList) -> c_longdouble {
-  // SINCE ON ELF S390X LONG DOUBLES ARE PASSED AS REFERENCES
-  // ON GPRS YOU CAN LITERALLY DO THE FOLLOWING
-  // if GPRs get exhausted then off the stack
-  let ptr = unsafe { args.next_arg::<*const [u8; 16]>() };
-  let result = unsafe { ptr.read() };
-  c_longdouble::from_be_bytes(result)
+  let va = unsafe { args.to_va_list() };
+  let result = F128(unsafe { va.next_arg() });
+  result
 }

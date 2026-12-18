@@ -289,11 +289,8 @@ pub fn inner_strfmon<E: MonetaryEmitter>(
           } else {
             monetary.frac_digits
           };
-          right_prec = if frac_digits >= 0 && frac_digits != c_char::MAX {
-            frac_digits as u32
-          } else {
-            2
-          };
+          right_prec =
+            if frac_digits != c_char::MAX { frac_digits as u32 } else { 2 };
         }
 
         let mut separator: Option<char> = None;

@@ -29,9 +29,9 @@ checksum = "21e4227379beff4205943696e6c3e0cd809bacdf3f0edd6e3dd153e2269571a4"
 
 [[package]]
 name = "autocfg"
-version = "1.5.1"
+version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "base64ct"
@@ -976,9 +976,9 @@ checksum = "4fc6c929ffa10fb34f4a3c7e9a73620a83ef2e85e47f9ec3381b8289e6762f42"
 
 [[package]]
 name = "tzdb"
-version = "0.7.3"
+version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56d4e985b6dda743ae7fd4140c28105316ffd75bc58258ee6cc12934e3eb7a0c"
+checksum = "df58bc64d775a8b5f2d9d6f90022363109ee4247dfdbd9337fafb534678f3f8a"
 dependencies = [
  "tz-rs",
  "tzdb_data",
@@ -986,9 +986,9 @@ dependencies = [
 
 [[package]]
 name = "tzdb_data"
-version = "0.2.6"
+version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "498ed89df79de653f44df5b436f3b0ae406defd3e1027c4e409532e76736d733"
+checksum = "019648bb864b8f7e22ebe2403473626ecfebdd9c8f8af46be3879898611e1012"
 dependencies = [
  "tz-rs",
 ]

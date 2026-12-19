@@ -224,14 +224,19 @@ impl FileHandle {
   ) -> Result<Self, i32> {
     let bufmode = BufferMode::from_raw(bufmode)?;
 
-    let buf = if let Some(b) = optbuf {
-      Buffer::Borrowed(b, buflen)
-    } else {
-      let ptr: *mut u8 = alloc::rs_calloc(buflen, 1).cast();
-      if ptr.is_null() {
-        return Err(errno::ENOMEM);
-      }
-      Buffer::Owned(ptr, buflen)
+    let buf = match bufmode {
+      | BufferMode::None => Buffer::Borrowed(ptr::dangling_mut(), 0),
+      | _ => {
+        if let Some(b) = optbuf {
+          Buffer::Borrowed(b, buflen)
+        } else {
+          let ptr: *mut u8 = alloc::rs_calloc(buflen, 1).cast();
+          if ptr.is_null() {
+            return Err(errno::ENOMEM);
+          }
+          Buffer::Owned(ptr, buflen)
+        }
+      },
     };
 
     Ok(Self {
@@ -451,7 +456,7 @@ impl FileHandle {
       }
 
       if ty == BufferMode::None {
-        self.buf = Buffer::Borrowed(ptr::NonNull::<u8>::dangling().as_ptr(), 0);
+        self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
         self.buflen = 0;
       } else {
         self.buf = Buffer::Borrowed(buf, size);

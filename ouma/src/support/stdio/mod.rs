@@ -201,10 +201,9 @@ pub(crate) struct FileHandle {
   bufmode: BufferMode,
   buf: Buffer,
   buflen: usize,
-  bufpos: usize,  // main buffer cursor
-  buffill: usize, // valid bytes in main buffer
+  bufpos: usize, // current position in (some) buffer
   ungetc: Vec<u8>,
-  ungetcpos: usize, // ungetc buffer cursor
+  ungetclen: usize, // number of characters pushed back
   ps: mbstate_t,
   flags: FileFlags,
   orientation: Option<FileOrientation>,
@@ -218,19 +217,22 @@ impl FileHandle {
   #[inline]
   pub fn new(
     inner: Box<dyn FileInner>,
+    optbuf: Option<*mut u8>, // some functions like fmemopen might provide their own buffer from the start
     buflen: usize,
     bufmode: i32,
-    mode: &[u8]
+    flags: FileFlags
   ) -> Result<Self, i32> {
-    let flags = FileFlags::from_bytes(mode)?;
     let bufmode = BufferMode::from_raw(bufmode)?;
 
-    let ptr: *mut u8 = alloc::rs_calloc(buflen, 1).cast();
-    if ptr.is_null() {
-      return Err(errno::ENOMEM);
-    }
-
-    let buf = Buffer::Owned(ptr, buflen);
+    let buf = if let Some(b) = optbuf {
+      Buffer::Borrowed(b, buflen)
+    } else {
+      let ptr: *mut u8 = alloc::rs_calloc(buflen, 1).cast();
+      if ptr.is_null() {
+        return Err(errno::ENOMEM);
+      }
+      Buffer::Owned(ptr, buflen)
+    };
 
     Ok(Self {
       inner,
@@ -238,9 +240,8 @@ impl FileHandle {
       buf,
       buflen,
       bufpos: 0,
-      buffill: 0,
       ungetc: Vec::new(),
-      ungetcpos: 0,
+      ungetclen: 0,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -356,28 +357,7 @@ impl FileHandle {
   #[inline]
   pub fn flush(&mut self) -> Result<(), i32> {
     if self.reading() {
-      let count = self.buffill.saturating_sub(self.bufpos) +
-        self.ungetc.len().saturating_sub(self.ungetcpos);
-
-      if count != 0 {
-        match self.inner.seek_impl(-(count as off_t), SeekWhence::Current) {
-          | Ok(_) => {},
-          | Err(e) if e == errno::ESPIPE => return Ok(()),
-          | Err(e) => {
-            self.err = true;
-            return Err(e);
-          }
-        }
-      }
-
-      self.bufpos = 0;
-      self.buffill = 0;
-      self.prev_op = None;
-      self.ps.reset();
-      self.ungetc.clear();
-      self.ungetcpos = 0;
-
-      return Ok(());
+      todo!("fflush on input");
     }
 
     if !self.writeable() {

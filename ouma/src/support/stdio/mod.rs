@@ -60,50 +60,25 @@ impl FileFlags {
       return Err(errno::EINVAL);
     }
 
-    if !(bytes[0] == b'a' || bytes[0] == b'r' || bytes[0] == b'w') {
-      return Err(errno::EINVAL);
-    }
+    match bytes[0] {
+      | b'a' => mode |= MODE_APPEND,
+      | b'r' => mode |= MODE_READ,
+      | b'w' => mode |= MODE_WRITE,
+      | _ => return Err(errno::EINVAL)
+    };
 
-    let mut errs = 0usize;
-    let mut main_count = 0usize;
-    let mut idx = 0usize;
+    let mut idx = 1usize;
 
     while let Some(ch) = bytes.get(idx).copied() {
-      if ch == b'b' {
-        idx += 1;
-        continue;
-      }
-
       match ch {
-        | b'a' => {
-          main_count += 1;
-          mode |= MODE_APPEND;
-        },
-        | b'r' => {
-          main_count += 1;
-          mode |= MODE_READ;
-        },
-        | b'w' => {
-          main_count += 1;
-          mode |= MODE_WRITE;
-        },
-        | b'+' => {
-          mode |= MODE_MODIFY;
-        },
-        | b'x' => {
-          mode |= MODE_EXCLUSIVE;
-        },
-        | b'e' => {
-          mode |= MODE_CLOEXEC;
-        },
-        | _ => errs += 1
+        | b'+' => mode |= MODE_MODIFY,
+        | b'e' => mode |= MODE_CLOEXEC,
+        | b'x' => mode |= MODE_EXCLUSIVE,
+        | b'b' => {},
+        | _ => return Err(errno::EINVAL)
       };
 
       idx += 1;
-    }
-
-    if errs != 0 || main_count != 1 {
-      return Err(errno::EINVAL);
     }
 
     Ok(Self { mode })
@@ -419,52 +394,51 @@ impl FileHandle {
     &mut self,
     buf: *mut u8,
     size: usize,
-    ty: i32
+    mode: i32
   ) -> Result<(), i32> {
-    let ty = BufferMode::from_raw(ty)?;
+    let mode = BufferMode::from_raw(mode)?;
 
-    if !buf.is_null() && size == 0 {
-      return Err(errno::EINVAL);
-    }
-
-    if buf.is_null() && size == 0 && ty != BufferMode::None {
-      self.bufmode = ty;
-      return Ok(());
-    }
-
-    if buf.is_null() && size != 0 && ty != BufferMode::None {
-      if let Buffer::Owned(p, _) = &self.buf {
-        let p: *mut u8 = alloc::rs_realloc((*p).cast(), size).cast();
-        if p.is_null() {
-          return Err(errno::ENOMEM);
-        }
-
-        self.buf = Buffer::Owned(p, size);
-        self.buflen = size;
-      } else {
-        let p: *mut u8 = alloc::rs_calloc(size, 1).cast();
-        if p.is_null() {
-          return Err(errno::ENOMEM);
-        }
-
-        self.buf = Buffer::Owned(p, size);
-        self.buflen = size;
-      }
-    } else {
+    if mode == BufferMode::None {
       if let Buffer::Owned(p, sz) = &self.buf {
         alloc::rs_free_sized((*p).cast(), *sz);
       }
 
-      if ty == BufferMode::None {
-        self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
-        self.buflen = 0;
+      self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
+      self.buflen = 0;
+    } else {
+      if size == 0 {
+        return Err(errno::EINVAL);
+      }
+
+      if buf.is_null() {
+        if let Buffer::Owned(p, _) = &self.buf {
+          let p: *mut u8 = alloc::rs_realloc((*p).cast(), size).cast();
+          if p.is_null() {
+            return Err(errno::ENOMEM);
+          }
+
+          self.buf = Buffer::Owned(p, size);
+          self.buflen = size;
+        } else {
+          let p: *mut u8 = alloc::rs_calloc(size, 1).cast();
+          if p.is_null() {
+            return Err(errno::ENOMEM);
+          }
+
+          self.buf = Buffer::Owned(p, size);
+          self.buflen = size;
+        }
       } else {
+        if let Buffer::Owned(p, sz) = &self.buf {
+          alloc::rs_free_sized((*p).cast(), *sz);
+        }
+
         self.buf = Buffer::Borrowed(buf, size);
         self.buflen = size;
       }
     }
 
-    self.bufmode = ty;
+    self.bufmode = mode;
 
     Ok(())
   }

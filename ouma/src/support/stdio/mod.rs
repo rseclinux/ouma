@@ -170,12 +170,21 @@ enum Buffer {
   Owned(*mut u8, usize)
 }
 
+impl Buffer {
+  #[inline]
+  pub fn capacity(&self) -> usize {
+    match self {
+      | Self::Borrowed(_, sz) => *sz,
+      | Self::Owned(_, sz) => *sz
+    }
+  }
+}
+
 #[repr(C)]
 pub(crate) struct FileHandle {
   inner: Box<dyn FileInner>,
   bufmode: BufferMode,
   buf: Buffer,
-  buflen: usize,
   bufpos: usize,  // current position in (some) buffer
   bufread: usize, // number of bytes that have been read by a reading function
   ungetc: Vec<u8>,
@@ -219,7 +228,6 @@ impl FileHandle {
       inner,
       bufmode,
       buf,
-      buflen,
       bufpos: 0,
       bufread: 0,
       ungetc: Vec::new(),
@@ -426,7 +434,6 @@ impl FileHandle {
       }
 
       self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
-      self.buflen = 0;
     } else {
       if size == 0 {
         return Err(errno::EINVAL);
@@ -440,7 +447,6 @@ impl FileHandle {
           }
 
           self.buf = Buffer::Owned(p, size);
-          self.buflen = size;
         } else {
           let p: *mut u8 = alloc::rs_calloc(size, 1).cast();
           if p.is_null() {
@@ -448,7 +454,6 @@ impl FileHandle {
           }
 
           self.buf = Buffer::Owned(p, size);
-          self.buflen = size;
         }
       } else {
         if let Buffer::Owned(p, sz) = &self.buf {
@@ -456,7 +461,6 @@ impl FileHandle {
         }
 
         self.buf = Buffer::Borrowed(buf, size);
-        self.buflen = size;
       }
     }
 

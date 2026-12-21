@@ -176,7 +176,8 @@ pub(crate) struct FileHandle {
   bufmode: BufferMode,
   buf: Buffer,
   buflen: usize,
-  bufpos: usize, // current position in (some) buffer
+  bufpos: usize,  // current position in (some) buffer
+  bufread: usize, // number of bytes that have been read by a reading function
   ungetc: Vec<u8>,
   ungetclen: usize, // number of characters pushed back
   ps: mbstate_t,
@@ -220,6 +221,7 @@ impl FileHandle {
       buf,
       buflen,
       bufpos: 0,
+      bufread: 0,
       ungetc: Vec::new(),
       ungetclen: 0,
       ps: mbstate_t::new(),
@@ -337,7 +339,27 @@ impl FileHandle {
   #[inline]
   pub fn flush(&mut self) -> Result<(), i32> {
     if self.reading() {
-      todo!("fflush on input");
+      let count = self.bufread - self.bufpos + self.ungetclen;
+
+      if count != 0 {
+        if let Err(e) =
+          self.inner.seek_impl(-(count as off_t), SeekWhence::Current)
+        {
+          if e != errno::ESPIPE {
+            self.err = true;
+            return Err(e);
+          }
+        }
+      }
+
+      self.bufpos = 0;
+      self.bufread = 0;
+      self.ungetc.clear();
+      self.ungetclen = 0;
+      self.prev_op = None;
+      self.ps.reset();
+
+      return Ok(());
     }
 
     if !self.writeable() {

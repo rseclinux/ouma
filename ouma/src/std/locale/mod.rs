@@ -107,12 +107,6 @@ pub(super) fn inherit<T: LocaleObject>(
 }
 
 #[inline]
-fn inner_getenv<'a>(name: &CStr) -> Option<&'a CStr> {
-  let ptr = env::rs_getenv(name.as_ptr());
-  if ptr.is_null() { None } else { Some(unsafe { CStr::from_ptr(ptr) }) }
-}
-
-#[inline]
 pub(super) fn get_from_env<'a>(category: usize) -> Option<&'a CStr> {
   const CATEGORY_NAMES: [&CStr; 7] = [
     c"LC_CTYPE",
@@ -124,11 +118,11 @@ pub(super) fn get_from_env<'a>(category: usize) -> Option<&'a CStr> {
     c"LC_ALL"
   ];
 
-  if let Some(found) = inner_getenv(CATEGORY_NAMES[category]) {
+  if let Some(found) = env::wrapped_getenv(CATEGORY_NAMES[category]) {
     return Some(found);
   }
 
-  if let Some(found) = inner_getenv(c"LANG") {
+  if let Some(found) = env::wrapped_getenv(c"LANG") {
     return Some(found);
   }
 

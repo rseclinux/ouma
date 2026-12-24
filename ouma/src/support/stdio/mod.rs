@@ -556,7 +556,7 @@ impl FileHandle {
     &mut self,
     pos: &fpos_t
   ) -> Result<(), i32> {
-    // on success it clear eof flag
+    // on success it clears eof flag
     self.seek(pos.offset, SeekWhence::Start)?;
 
     unsafe { ptr::copy_nonoverlapping(&pos.mbstate, &mut self.ps, 1) };

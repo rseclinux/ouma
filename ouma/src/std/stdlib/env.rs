@@ -532,3 +532,9 @@ pub extern "C" fn rs_unsetenv(name: *const c_char) -> c_int {
 }
 
 // TODO: secure_getenv
+
+#[inline]
+pub(crate) fn wrapped_getenv<'a>(name: &CStr) -> Option<&'a CStr> {
+  let ptr = rs_getenv(name.as_ptr());
+  if ptr.is_null() { None } else { Some(unsafe { CStr::from_ptr(ptr) }) }
+}

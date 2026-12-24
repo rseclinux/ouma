@@ -57,8 +57,7 @@ impl<'a> TzState<'a> {
 
   #[inline]
   pub fn tzset(&mut self) {
-    let e = env::rs_getenv(c"TZ".as_ptr());
-    let tz = if e.is_null() { c"UTC" } else { unsafe { CStr::from_ptr(e) } };
+    let tz = env::wrapped_getenv(c"TZ").unwrap_or(c"UTC");
 
     let tz = if tz.is_empty() { c"UTC" } else { tz };
 

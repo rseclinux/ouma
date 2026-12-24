@@ -1,11 +1,15 @@
 use {
   crate::{
-    std::{errno, stdio, stdlib::alloc},
+    std::{
+      errno,
+      stdio::{self, fpos_t},
+      stdlib::alloc
+    },
     support::sync::Lock,
     types::{mbstate_t, off_t}
   },
   allocation::sync::Arc,
-  allocator_api2::{boxed::Box, vec::Vec},
+  allocator_api2::boxed::Box,
   core::{mem, ptr, slice}
 };
 
@@ -36,6 +40,16 @@ pub(crate) trait FileInner {
   #[inline]
   fn get_fd(&self) -> Result<i32, i32> {
     Err(errno::EBADF)
+  }
+
+  #[inline]
+  fn get_pid(&self) -> Result<i32, i32> {
+    Err(errno::EBADF)
+  }
+
+  #[inline]
+  fn is_pipe(&self) -> bool {
+    false
   }
 }
 
@@ -187,8 +201,6 @@ pub(crate) struct FileHandle {
   buf: Buffer,
   bufpos: usize,  // current position in (some) buffer
   bufread: usize, // number of bytes that have been read by a reading function
-  ungetc: Vec<u8>,
-  ungetclen: usize, // number of characters pushed back
   ps: mbstate_t,
   flags: FileFlags,
   orientation: Option<FileOrientation>,
@@ -221,7 +233,7 @@ impl FileHandle {
           }
           Buffer::Owned(ptr, buflen)
         }
-      },
+      }
     };
 
     Ok(Self {
@@ -230,8 +242,6 @@ impl FileHandle {
       buf,
       bufpos: 0,
       bufread: 0,
-      ungetc: Vec::new(),
-      ungetclen: 0,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -240,6 +250,33 @@ impl FileHandle {
       eof: false,
       locks: Arc::new(Lock::new(0))
     })
+  }
+
+  #[inline]
+  pub unsafe fn from_raw<'a>(ptr: *mut Self) -> Result<&'a mut Self, i32> {
+    if ptr.is_null() {
+      return Err(errno::EBADF);
+    }
+    Ok(unsafe { &mut *ptr })
+  }
+
+  #[inline]
+  pub unsafe fn from_raw_boxed<'a>(ptr: *mut Self) -> Result<Box<Self>, i32> {
+    if ptr.is_null() {
+      return Err(errno::EBADF);
+    }
+    Ok(unsafe { Box::from_raw(ptr) })
+  }
+
+  #[inline]
+  pub fn into_raw(&mut self) -> *mut Self {
+    self
+  }
+
+  #[inline]
+  pub fn into_raw_boxed(self) -> Result<*mut Self, i32> {
+    let b = Box::try_new(self).map_err(|_| errno::ENOMEM)?;
+    Ok(Box::into_raw(b))
   }
 
   #[inline]
@@ -347,12 +384,10 @@ impl FileHandle {
   #[inline]
   pub fn flush(&mut self) -> Result<(), i32> {
     if self.reading() {
-      let count = self.bufread - self.bufpos + self.ungetclen;
+      let count = (self.bufread as off_t) - (self.bufpos as off_t);
 
       if count != 0 {
-        if let Err(e) =
-          self.inner.seek_impl(-(count as off_t), SeekWhence::Current)
-        {
+        if let Err(e) = self.inner.seek_impl(-count, SeekWhence::Current) {
           if e != errno::ESPIPE {
             self.err = true;
             return Err(e);
@@ -362,8 +397,6 @@ impl FileHandle {
 
       self.bufpos = 0;
       self.bufread = 0;
-      self.ungetc.clear();
-      self.ungetclen = 0;
       self.prev_op = None;
       self.ps.reset();
 
@@ -467,5 +500,87 @@ impl FileHandle {
     self.bufmode = mode;
 
     Ok(())
+  }
+
+  #[inline]
+  pub fn seek(
+    &mut self,
+    offset: off_t,
+    whence: SeekWhence
+  ) -> Result<(), i32> {
+    self.flush()?;
+
+    self.inner.seek_impl(offset, whence)?;
+
+    self.bufpos = 0;
+    self.bufread = 0;
+    self.eof = false;
+    self.prev_op = None;
+
+    if self.orientation == Some(FileOrientation::Wide) ||
+      self.orientation.is_none()
+    {
+      self.ps.reset();
+    }
+
+    Ok(())
+  }
+
+  #[inline]
+  pub fn tell(&mut self) -> Result<off_t, i32> {
+    let whence = if self.flags.is_append() &&
+      self.prev_op == Some(FileOp::Write) &&
+      self.bufpos > 0
+    {
+      SeekWhence::End
+    } else {
+      SeekWhence::Current
+    };
+
+    let mut offset = self.inner.seek_impl(0, whence)?;
+
+    if let Some(op) = self.prev_op {
+      match op {
+        | FileOp::Read => {
+          offset -= (self.bufread as off_t) - (self.bufpos as off_t)
+        },
+        | FileOp::Write => offset += self.bufpos as off_t
+      };
+    }
+
+    Ok(offset)
+  }
+
+  #[inline]
+  pub fn setpos(
+    &mut self,
+    pos: &fpos_t
+  ) -> Result<(), i32> {
+    // on success it clear eof flag
+    self.seek(pos.offset, SeekWhence::Start)?;
+
+    unsafe { ptr::copy_nonoverlapping(&pos.mbstate, &mut self.ps, 1) };
+
+    Ok(())
+  }
+
+  #[inline]
+  pub fn getpos(
+    &mut self,
+    pos: &mut fpos_t
+  ) -> Result<(), i32> {
+    let offset = self.tell()?;
+
+    pos.offset = offset;
+
+    unsafe { ptr::copy_nonoverlapping(&self.ps, &mut pos.mbstate, 1) };
+
+    Ok(())
+  }
+
+  #[inline]
+  pub fn rewind(&mut self) {
+    let _ = self.seek(0, SeekWhence::Start);
+    self.err = false;
   }
 }

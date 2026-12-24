@@ -17,7 +17,5 @@ pub const SEEK_SET: c_int = 0;
 pub const SEEK_CUR: c_int = 1;
 pub const SEEK_END: c_int = 2;
 
-pub const L_tmpnam: usize = 20;
 pub const L_ctermid: usize = 9;
 pub const L_cuserid: usize = 9;
-pub const P_tmpdir: &[u8; 5] = b"/tmp\0";

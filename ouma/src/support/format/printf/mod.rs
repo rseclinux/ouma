@@ -361,7 +361,7 @@ pub fn inner_printf<'a, E: Emitter>(
           if let Some(c) = format.get(index).copied() {
             emitter.emit_format_char(c)?;
           }
-        },
+        }
       }
 
       index += 1;

@@ -192,6 +192,29 @@ impl Buffer {
       | Self::Owned(_, sz) => *sz
     }
   }
+
+  #[inline]
+  pub fn as_slice(&self) -> &[u8] {
+    match self {
+      | Self::Borrowed(p, sz) => unsafe { slice::from_raw_parts(*p, *sz) },
+      | Self::Owned(p, sz) => unsafe { slice::from_raw_parts(*p, *sz) }
+    }
+  }
+
+  #[inline]
+  pub fn as_mut_slice(&mut self) -> &mut [u8] {
+    match self {
+      | Self::Borrowed(p, sz) => unsafe { slice::from_raw_parts_mut(*p, *sz) },
+      | Self::Owned(p, sz) => unsafe { slice::from_raw_parts_mut(*p, *sz) }
+    }
+  }
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub(crate) enum IOError {
+  EndOfFile,
+  Errno(i32),
+  Partial { elements: usize, errno: Option<i32> }
 }
 
 #[repr(C)]
@@ -266,11 +289,6 @@ impl FileHandle {
       return Err(errno::EBADF);
     }
     Ok(unsafe { Box::from_raw(ptr) })
-  }
-
-  #[inline]
-  pub fn into_raw(&mut self) -> *mut Self {
-    self
   }
 
   #[inline]
@@ -384,7 +402,7 @@ impl FileHandle {
   #[inline]
   pub fn flush(&mut self) -> Result<(), i32> {
     if self.reading() {
-      let count = (self.bufread as off_t) - (self.bufpos as off_t);
+      let count = self.bufread as off_t;
 
       if count != 0 {
         if let Err(e) = self.inner.seek_impl(-count, SeekWhence::Current) {
@@ -408,10 +426,7 @@ impl FileHandle {
       return Err(errno::EBADF);
     }
 
-    let base = match self.buf {
-      | Buffer::Borrowed(s, l) => unsafe { slice::from_raw_parts(s, l) },
-      | Buffer::Owned(s, l) => unsafe { slice::from_raw_parts(s, l) }
-    };
+    let base = self.buf.as_slice();
 
     let mut written = 0usize;
     while written < self.bufpos {
@@ -541,9 +556,7 @@ impl FileHandle {
 
     if let Some(op) = self.prev_op {
       match op {
-        | FileOp::Read => {
-          offset -= (self.bufread as off_t) - (self.bufpos as off_t)
-        },
+        | FileOp::Read => offset -= self.bufread as off_t,
         | FileOp::Write => offset += self.bufpos as off_t
       };
     }
@@ -582,5 +595,132 @@ impl FileHandle {
   pub fn rewind(&mut self) {
     let _ = self.seek(0, SeekWhence::Start);
     self.err = false;
+  }
+
+  #[inline]
+  fn refill(&mut self) -> Result<(), IOError> {
+    self.bufread = 0;
+    self.bufpos = 0;
+
+    if self.eof {
+      return Err(IOError::EndOfFile);
+    }
+
+    let buffer = self.buf.as_mut_slice();
+
+    match self.inner.read_impl(buffer) {
+      | Ok(r) => {
+        if r > 0 {
+          self.bufread = r;
+          return Ok(());
+        }
+        self.eof = true;
+        Err(IOError::EndOfFile)
+      },
+      | Err(e) => {
+        self.err = true;
+        Err(IOError::Errno(e))
+      }
+    }
+  }
+
+  #[inline]
+  pub fn read(
+    &mut self,
+    buffer: *mut u8,
+    size: usize,
+    count: usize
+  ) -> Result<usize, IOError> {
+    let total =
+      size.checked_mul(count).ok_or(IOError::Errno(errno::EOVERFLOW))?;
+    if total == 0 {
+      return Ok(0);
+    }
+
+    if buffer.is_null() {
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    if self.eof {
+      return Err(IOError::EndOfFile);
+    }
+
+    if !self.flags.can_read() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    self.prev_op = Some(FileOp::Read);
+
+    let mut out = unsafe { slice::from_raw_parts_mut(buffer, total) };
+    let mut resid = out.len();
+
+    if self.bufmode == BufferMode::None && !buffer.is_null() {
+      let mut result = count;
+
+      self.bufpos = 0;
+      self.bufread = 0;
+
+      while resid != 0 {
+        let r = self.inner.read_impl(out);
+        let r = match r {
+          | Err(e) => {
+            self.err = true;
+            return Err(IOError::Partial {
+              elements: (total - resid) / size,
+              errno: Some(e)
+            });
+          },
+          | Ok(0) => {
+            self.eof = true;
+            result = (total - resid) / size;
+            break;
+          },
+          | Ok(r) => r
+        };
+
+        out = &mut out[r..];
+        resid -= r;
+      }
+
+      return Ok(result);
+    }
+
+    while resid > self.bufread {
+      let r = self.bufread;
+
+      let src = self.buf.as_slice();
+      out[..r].copy_from_slice(&src[self.bufpos..self.bufpos + r]);
+
+      resid -= r;
+      self.bufpos += r;
+      out = &mut out[r..];
+
+      match self.refill() {
+        | Err(IOError::EndOfFile) => {
+          return Err(IOError::Partial {
+            elements: (total - resid) / size,
+            errno: None
+          });
+        },
+        | Err(IOError::Errno(e)) => {
+          return Err(IOError::Partial {
+            elements: (total - resid) / size,
+            errno: Some(e)
+          });
+        },
+        | _ => {}
+      }
+    }
+
+    let src = self.buf.as_slice();
+    out[..resid].copy_from_slice(&src[self.bufpos..self.bufpos + resid]);
+
+    self.bufpos += resid;
+    self.bufread -= resid;
+
+    Ok(count)
   }
 }

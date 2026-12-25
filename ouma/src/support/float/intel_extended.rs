@@ -1,3 +1,8 @@
+#[cfg(target_arch = "x86")]
+use core::arch::x86::x87_f80;
+#[cfg(target_arch = "x86_64")]
+use core::arch::x86_64::x87_f80;
+
 use {
   crate::support::{
     float::Sign,
@@ -702,5 +707,19 @@ impl FloatBits for F80 {
       bits = bits ^ explicit_bit_mask;
     }
     Self::from_bits(bits)
+  }
+}
+
+impl From<x87_f80> for F80 {
+  #[inline]
+  fn from(v: x87_f80) -> Self {
+    Self(v.to_ne_bytes())
+  }
+}
+
+impl From<F80> for x87_f80 {
+  #[inline]
+  fn from(v: F80) -> Self {
+    x87_f80::from_ne_bytes(v.0)
   }
 }

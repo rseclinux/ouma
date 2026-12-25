@@ -11,8 +11,8 @@ pub mod strfromfloat;
 
 use {
   crate::{
-    support::{locale, traits::float::Float},
-    types::{c_int, c_longdouble, size_t}
+    support::locale,
+    types::{c_int, size_t}
   },
   core::ffi::c_void
 };
@@ -20,12 +20,6 @@ use {
 pub type comparison_fn_t = extern "C" fn(*const c_void, *const c_void) -> c_int;
 pub type comparison_d_fn_t =
   extern "C" fn(*const c_void, *const c_void, *mut c_void) -> c_int;
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub(crate) struct EncodedLDBLReturn {
-  pub bytes: [u8; c_longdouble::SIZE_IN_BYTES]
-}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs___ctype_get_mb_cur_max() -> size_t {

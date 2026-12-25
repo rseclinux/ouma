@@ -26,10 +26,10 @@
   ascii_char_variants,
   f128,
   core_intrinsics,
-  phantom_variance_markers,
   sync_unsafe_cell,
   iter_order_by
 )]
+#![cfg_attr(any(target_arch = "x86", target_arch = "x86_64"), feature(x87_f80))]
 
 #[macro_use]
 mod macros;

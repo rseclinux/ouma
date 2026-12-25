@@ -8,11 +8,11 @@ use {
       traits::float::Float
     },
     types::{
+      WrappedLongDouble,
       c_double,
       c_float,
       c_int,
       c_long,
-      c_longdouble,
       c_longlong,
       c_schar,
       c_short,
@@ -156,14 +156,14 @@ pub fn write_floating_point_value<C: Consumer>(
   let arg = arg.clone();
   match arg.modifier {
     | LengthModifier::LongFloat => {
-      let result: strtofloat::StrToFloatResult<c_longdouble> =
+      let result: strtofloat::StrToFloatResult<WrappedLongDouble> =
         strtofloat::strtofloat(s, ctype, numeric);
       if result.error == Some(StrToError::InvalidNumber) {
         return Err(FormatError::BadMatch);
       } else if !arg.suppress {
         consumer.increase_converted();
         let out = unsafe {
-          slice::from_raw_parts_mut(ptr, c_longdouble::SIZE_IN_BYTES)
+          slice::from_raw_parts_mut(ptr, WrappedLongDouble::SIZE_IN_BYTES)
         };
         let bytes = result.value.to_ne_bytes();
         out.copy_from_slice(&bytes);

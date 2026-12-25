@@ -11,6 +11,7 @@ use {
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[repr(transparent)]
 pub struct F128(pub f128);
 
 impl F128 {
@@ -279,5 +280,19 @@ impl Num for F128 {
     _radix: u32
   ) -> Result<Self, Self::FromStrRadixErr> {
     unreachable!()
+  }
+}
+
+impl From<f128> for F128 {
+  #[inline]
+  fn from(v: f128) -> Self {
+    Self(v)
+  }
+}
+
+impl From<F128> for f128 {
+  #[inline]
+  fn from(v: F128) -> Self {
+    v.0
   }
 }

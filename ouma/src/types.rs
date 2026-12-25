@@ -44,6 +44,7 @@ pub type intmax_t = i64;
 pub type uintmax_t = u64;
 
 // Platform dependent C language types
+pub(crate) use crate::arch::types::WrappedLongDouble;
 pub use crate::arch::types::{
   c_char,
   c_long,

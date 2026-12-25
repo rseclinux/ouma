@@ -1,5 +1,4 @@
 use {
-  super::EncodedLDBLReturn,
   crate::{
     std::{errno, string},
     support::{
@@ -7,6 +6,7 @@ use {
       string::conversion::{StrToError, strtofloat, strtoint}
     },
     types::{
+      WrappedLongDouble,
       c_char,
       c_double,
       c_float,
@@ -255,18 +255,18 @@ pub extern "C" fn rs_strtod(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __oumainternal_strtofloatenc_l(
+pub extern "C" fn rs_strtold_l(
   nptr: *const c_char,
   endptr: *mut *mut c_char,
   locale: locale_t<'static>
-) -> EncodedLDBLReturn {
+) -> c_longdouble {
   let slen = string::rs_strlen(nptr);
   let src = unsafe { slice::from_raw_parts(nptr as *const u8, slen) };
   let locale = locale::get_real_locale(locale);
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
   get_slot!(numeric, locale.numeric, locale::numeric::NumericObject);
 
-  let result: strtofloat::StrToFloatResult<c_longdouble> =
+  let result: strtofloat::StrToFloatResult<WrappedLongDouble> =
     strtofloat::strtofloat(src, ctype, numeric);
 
   if let Some(e) = result.error {
@@ -281,16 +281,15 @@ extern "C" fn __oumainternal_strtofloatenc_l(
     }
   }
 
-  let enc = EncodedLDBLReturn { bytes: result.value.to_ne_bytes() };
-  enc
+  result.value.into()
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __oumainternal_strtofloatenc(
+pub extern "C" fn rs_strtold(
   nptr: *const c_char,
   endptr: *mut *mut c_char
-) -> EncodedLDBLReturn {
-  __oumainternal_strtofloatenc_l(nptr, endptr, locale::get_thread_locale_ptr())
+) -> c_longdouble {
+  rs_strtold_l(nptr, endptr, locale::get_thread_locale_ptr())
 }
 
 #[unsafe(no_mangle)]

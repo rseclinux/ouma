@@ -5,7 +5,7 @@ members = ["ouma", "libc_shared", "libc_static"]
 [workspace.package]
 version = "0.0.1"
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "1.102.0"
 license = "LGPLv3"
 
 [workspace.dependencies]

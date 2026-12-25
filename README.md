@@ -22,7 +22,7 @@ can be built with LTO, intstrumented with Control Flow Integrity and run with sa
 
 ## Building ouma
 To build ouma you need:
- - rustc >= 1.100
+ - rustc >= 1.102
  - rust-src component installed
 
  The basic build command is:

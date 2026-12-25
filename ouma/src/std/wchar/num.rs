@@ -1,11 +1,12 @@
 use {
   crate::{
-    std::{errno, stdlib::EncodedLDBLReturn},
+    std::errno,
     support::{
       locale,
       string::conversion::{StrToError, strtofloat, strtoint}
     },
     types::{
+      WrappedLongDouble,
       c_double,
       c_float,
       c_int,
@@ -90,18 +91,26 @@ pub extern "C" fn rs_wcstod_l(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __oumainternal_wcstofloatenc_l(
+pub extern "C" fn rs_wcstod(
+  nptr: *const wchar_t,
+  endptr: *mut *mut wchar_t
+) -> c_double {
+  rs_wcstod_l(nptr, endptr, locale::get_thread_locale_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_wcstold_l(
   nptr: *const wchar_t,
   endptr: *mut *mut wchar_t,
   locale: locale_t<'static>
-) -> EncodedLDBLReturn {
+) -> c_longdouble {
   let slen = super::rs_wcslen(nptr);
   let src = unsafe { slice::from_raw_parts(nptr as *const u32, slen) };
   let locale = locale::get_real_locale(locale);
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
   get_slot!(numeric, locale.numeric, locale::numeric::NumericObject);
 
-  let result: strtofloat::StrToFloatResult<c_longdouble> =
+  let result: strtofloat::StrToFloatResult<WrappedLongDouble> =
     strtofloat::strtofloat(src, ctype, numeric);
 
   if let Some(e) = result.error {
@@ -116,24 +125,15 @@ extern "C" fn __oumainternal_wcstofloatenc_l(
     }
   }
 
-  let enc = EncodedLDBLReturn { bytes: result.value.to_ne_bytes() };
-  enc
+  result.value.into()
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __oumainternal_wcstofloatenc(
+pub extern "C" fn rs_wcstold(
   nptr: *const wchar_t,
   endptr: *mut *mut wchar_t
-) -> EncodedLDBLReturn {
-  __oumainternal_wcstofloatenc_l(nptr, endptr, locale::get_thread_locale_ptr())
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rs_wcstod(
-  nptr: *const wchar_t,
-  endptr: *mut *mut wchar_t
-) -> c_double {
-  rs_wcstod_l(nptr, endptr, locale::get_thread_locale_ptr())
+) -> c_longdouble {
+  rs_wcstold_l(nptr, endptr, locale::get_thread_locale_ptr())
 }
 
 #[unsafe(no_mangle)]

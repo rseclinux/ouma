@@ -8,7 +8,9 @@ pub type int_fast16_t = i32;
 pub type int_fast32_t = i32;
 pub type uint_fast16_t = u32;
 pub type uint_fast32_t = u32;
-pub type c_longdouble = crate::support::float::f128::F128;
+pub type c_longdouble = f128;
+
+pub(crate) type WrappedLongDouble = crate::support::float::f128::F128;
 
 #[repr(C, align(16))]
 pub struct max_align_t {

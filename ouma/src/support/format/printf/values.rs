@@ -1,8 +1,9 @@
 use {
   crate::{
     std::wchar,
-    support::{ffi::va_list::ExtVaList, format::length::LengthModifier},
+    support::format::length::LengthModifier,
     types::{
+      WrappedLongDouble,
       c_char,
       c_double,
       c_int,
@@ -194,7 +195,7 @@ impl Unsigned {
 #[derive(Debug, Clone, Copy)]
 pub enum FloatValue {
   Double(c_double),
-  LongDouble(c_longdouble)
+  LongDouble(WrappedLongDouble)
 }
 
 impl FloatValue {
@@ -205,7 +206,7 @@ impl FloatValue {
   ) -> Option<Self> {
     if lm == LengthModifier::LongFloat {
       return Some(FloatValue::LongDouble(unsafe {
-        ExtVaList::get_long_double_value(args)
+        args.next_arg::<c_longdouble>().into()
       }));
     }
     if lm == LengthModifier::Default || lm == LengthModifier::Long {

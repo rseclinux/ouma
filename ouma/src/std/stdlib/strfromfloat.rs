@@ -1,12 +1,19 @@
 use {
-  super::EncodedLDBLReturn,
   crate::{
     std::{errno, string},
     support::{
       format::printf::{Emitter, strfrom},
       locale
     },
-    types::{c_char, c_double, c_float, c_int, c_longdouble, size_t}
+    types::{
+      WrappedLongDouble,
+      c_char,
+      c_double,
+      c_float,
+      c_int,
+      c_longdouble,
+      size_t
+    }
   },
   core::slice
 };
@@ -57,17 +64,17 @@ extern "C" fn rs_strfromd(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __oumainternal_strfromenc(
+extern "C" fn rs_strfroml(
   s: *mut c_char,
   n: size_t,
   format: *const c_char,
-  val: EncodedLDBLReturn
+  value: c_longdouble
 ) -> c_int {
+  let value: WrappedLongDouble = value.into();
+
   let format = unsafe {
     slice::from_raw_parts(format as *const u8, string::rs_strlen(format))
   };
-
-  let value = c_longdouble::from_ne_bytes(val.bytes);
 
   let locale = locale::get_thread_locale();
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);

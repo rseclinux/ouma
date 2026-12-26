@@ -5,12 +5,10 @@ use {
       stdio::{self, fpos_t},
       stdlib::alloc
     },
-    support::sync::Lock,
     types::{mbstate_t, off_t}
   },
-  allocation::sync::Arc,
   allocator_api2::boxed::Box,
-  core::{mem, ptr, slice}
+  core::{ptr, slice}
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -214,7 +212,18 @@ impl Buffer {
 pub(crate) enum IOError {
   EndOfFile,
   Errno(i32),
-  Partial { elements: usize, errno: Option<i32> }
+  Partial(usize, Option<i32>)
+}
+
+impl IOError {
+  #[inline]
+  pub fn get_errno(self) -> Option<i32> {
+    match self {
+      | Self::Errno(e) => Some(e),
+      | Self::Partial(_, e) => e,
+      | Self::EndOfFile => None
+    }
+  }
 }
 
 #[repr(C)]
@@ -229,8 +238,7 @@ pub(crate) struct FileHandle {
   orientation: Option<FileOrientation>,
   prev_op: Option<FileOp>,
   err: bool,
-  eof: bool,
-  locks: Arc<Lock<usize>>
+  eof: bool
 }
 
 impl FileHandle {
@@ -270,8 +278,7 @@ impl FileHandle {
       orientation: None,
       prev_op: None,
       err: false,
-      eof: false,
-      locks: Arc::new(Lock::new(0))
+      eof: false
     })
   }
 
@@ -336,29 +343,18 @@ impl FileHandle {
 
   #[inline]
   pub fn trylock(&self) -> bool {
-    match self.locks.try_lock() {
-      | Some(mut count) => {
-        *count += 1;
-        mem::forget(count);
-        true
-      },
-      | None => false
-    }
+    // TODO: ReentrantMutex
+    true
   }
 
   #[inline]
   pub fn lock(&self) {
-    let mut count = self.locks.lock();
-    *count += 1;
-    mem::forget(count);
+    // TODO: ReentrantMutex
   }
 
   #[inline]
   pub fn unlock(&self) {
-    unsafe {
-      *self.locks.data_ptr() -= 1;
-      self.locks.force_unlock(lock_api::GuardSend::default());
-    }
+    // TODO: ReentrantMutex
   }
 
   #[inline]
@@ -668,10 +664,7 @@ impl FileHandle {
         let r = match r {
           | Err(e) => {
             self.err = true;
-            return Err(IOError::Partial {
-              elements: (total - resid) / size,
-              errno: Some(e)
-            });
+            return Err(IOError::Partial((total - resid) / size, Some(e)));
           },
           | Ok(0) => {
             self.eof = true;
@@ -700,16 +693,10 @@ impl FileHandle {
 
       match self.refill() {
         | Err(IOError::EndOfFile) => {
-          return Err(IOError::Partial {
-            elements: (total - resid) / size,
-            errno: None
-          });
+          return Err(IOError::Partial((total - resid) / size, None));
         },
         | Err(IOError::Errno(e)) => {
-          return Err(IOError::Partial {
-            elements: (total - resid) / size,
-            errno: Some(e)
-          });
+          return Err(IOError::Partial((total - resid) / size, Some(e)));
         },
         | _ => {}
       }
@@ -722,5 +709,124 @@ impl FileHandle {
     self.bufread -= resid;
 
     Ok(count)
+  }
+
+  #[inline]
+  pub fn getc(&mut self) -> Result<u8, IOError> {
+    if !self.flags.can_read() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    self.prev_op = Some(FileOp::Read);
+
+    if self.bufread == 0 {
+      self.refill()?;
+    }
+
+    let buf = self.buf.as_slice();
+    let b = buf[self.bufpos];
+
+    self.bufpos += 1;
+    self.bufread -= 1;
+
+    Ok(b)
+  }
+
+  #[inline]
+  pub fn gets(
+    &mut self,
+    buf: *mut u8,
+    n: i32
+  ) -> Result<*mut u8, IOError> {
+    if n <= 0 {
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    if !self.flags.can_read() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    self.prev_op = Some(FileOp::Read);
+
+    let sz = n as usize;
+
+    let mut s = unsafe { slice::from_raw_parts_mut(buf, sz) };
+    let mut n = sz - 1;
+
+    while n != 0 {
+      if self.bufread == 0 {
+        match self.refill() {
+          | Ok(()) => {},
+          | Err(e) => {
+            if s.len() == sz {
+              return Err(e);
+            }
+            break;
+          }
+        }
+      }
+
+      let len = self.bufread.min(n);
+
+      let src = self.buf.as_slice();
+      if let Some(t) = &src[self.bufpos..self.bufpos + len]
+        .iter()
+        .copied()
+        .position(|c| c == b'\n')
+      {
+        let len = t + 1;
+
+        s[..len].copy_from_slice(&src[self.bufpos..self.bufpos + len]);
+
+        self.bufread -= len;
+        self.bufpos += len;
+
+        s[len] = b'\0';
+        return Ok(buf);
+      }
+
+      s[..len].copy_from_slice(&src[self.bufpos..self.bufpos + len]);
+
+      self.bufread -= len;
+      self.bufpos += len;
+
+      s = &mut s[len..];
+      n -= len;
+    }
+
+    s[0] = b'\0';
+
+    Ok(buf)
+  }
+
+  #[inline]
+  pub fn ungetc(
+    &mut self,
+    c: i32
+  ) -> Result<u8, IOError> {
+    if c == stdio::constants::EOF || self.writing() || self.bufpos == 0 {
+      return Err(IOError::EndOfFile);
+    }
+
+    self.wide(-1);
+
+    let c = c as u8;
+
+    let buffer = self.buf.as_mut_slice();
+
+    self.bufpos -= 1;
+    self.bufread += 1;
+
+    buffer[self.bufpos] = c;
+
+    self.eof = false;
+
+    Ok(c)
   }
 }

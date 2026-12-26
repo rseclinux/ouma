@@ -1,5 +1,7 @@
 #include <gmock/gmock.h>
 
+typedef struct __OUMA_FILE RS_FILE;
+
 extern "C"
 {
   int* rs___errno_location(void);

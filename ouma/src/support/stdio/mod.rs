@@ -231,6 +231,7 @@ impl IOError {
 #[repr(C)]
 pub(crate) struct FileHandle {
   inner: Box<dyn FileInner>,
+  initial: [u8; 1],
   bufmode: BufferMode,
   buf: Buffer,
   bufpos: usize,  // current position in (some) buffer
@@ -271,6 +272,7 @@ impl FileHandle {
 
     Ok(Self {
       inner,
+      initial: [0],
       bufmode,
       buf,
       bufpos: 0,
@@ -617,6 +619,10 @@ impl FileHandle {
 
     if self.eof {
       return Err(IOError::EndOfFile);
+    }
+
+    if self.bufmode == BufferMode::None {
+      self.buf = Buffer::Borrowed(self.initial.as_mut_ptr(), 1);
     }
 
     let buffer = self.buf.as_mut_slice();

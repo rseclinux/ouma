@@ -21,6 +21,27 @@ pub(crate) enum SeekWhence {
   End
 }
 
+impl SeekWhence {
+  #[inline]
+  pub fn into_raw(&self) -> i32 {
+    match self {
+      | SeekWhence::Current => stdio::constants::SEEK_CUR,
+      | SeekWhence::End => stdio::constants::SEEK_END,
+      | SeekWhence::Start => stdio::constants::SEEK_SET
+    }
+  }
+
+  #[inline]
+  pub fn from_raw(whence: i32) -> Result<Self, i32> {
+    match whence {
+      | stdio::constants::SEEK_CUR => Ok(Self::Current),
+      | stdio::constants::SEEK_END => Ok(Self::End),
+      | stdio::constants::SEEK_SET => Ok(Self::Start),
+      | _ => Err(errno::EBADF)
+    }
+  }
+}
+
 pub(crate) trait FileInner {
   fn read_impl(
     &mut self,
@@ -96,6 +117,24 @@ impl FileFlags {
     }
 
     Ok(Self { mode })
+  }
+
+  #[inline]
+  pub const fn stdin() -> Self {
+    let mode = MODE_READ;
+    Self { mode }
+  }
+
+  #[inline]
+  pub const fn stdout() -> Self {
+    let mode = MODE_APPEND;
+    Self { mode }
+  }
+
+  #[inline]
+  pub const fn stderr() -> Self {
+    let mode = MODE_APPEND;
+    Self { mode }
   }
 
   #[inline]
@@ -268,6 +307,35 @@ impl FileHandle {
           Buffer::Owned(ptr, buflen)
         }
       }
+    };
+
+    Ok(Self {
+      inner,
+      initial: [0],
+      bufmode,
+      buf,
+      bufpos: 0,
+      bufread: 0,
+      ps: mbstate_t::new(),
+      flags,
+      orientation: None,
+      prev_op: None,
+      err: false,
+      eof: false
+    })
+  }
+
+  #[inline]
+  pub const fn fd(
+    inner: Box<dyn FileInner>,
+    buf: *mut u8,
+    buflen: usize,
+    bufmode: BufferMode,
+    flags: FileFlags
+  ) -> Result<Self, i32> {
+    let buf = match bufmode {
+      | BufferMode::None => Buffer::Borrowed(ptr::dangling_mut(), 0),
+      | _ => Buffer::Borrowed(buf, buflen)
     };
 
     Ok(Self {

@@ -3,9 +3,11 @@ use {
     std::{
       errno,
       stdio::{self, fpos_t},
-      stdlib::alloc
+      stdlib,
+      wchar
     },
-    types::{mbstate_t, off_t}
+    support::locale,
+    types::{mbstate_t, off_t, wint_t}
   },
   allocator_api2::boxed::Box,
   core::{ptr, slice}
@@ -258,7 +260,7 @@ impl FileHandle {
         if let Some(b) = optbuf {
           Buffer::Borrowed(b, buflen)
         } else {
-          let ptr: *mut u8 = alloc::rs_calloc(buflen, 1).cast();
+          let ptr: *mut u8 = stdlib::alloc::rs_calloc(buflen, 1).cast();
           if ptr.is_null() {
             return Err(errno::ENOMEM);
           }
@@ -305,6 +307,26 @@ impl FileHandle {
   }
 
   #[inline]
+  pub(crate) fn bufpos(&self) -> usize {
+    self.bufpos
+  }
+
+  #[inline]
+  pub(crate) fn is_pipe(&self) -> bool {
+    self.inner.is_pipe()
+  }
+
+  #[inline]
+  pub(crate) fn pid(&self) -> Result<i32, i32> {
+    self.inner.get_pid()
+  }
+
+  #[inline]
+  pub fn fileno(&self) -> Result<i32, i32> {
+    self.inner.get_fd()
+  }
+
+  #[inline]
   pub fn readable(&self) -> bool {
     self.flags.can_read()
   }
@@ -334,21 +356,6 @@ impl FileHandle {
     }
 
     false
-  }
-
-  #[inline]
-  pub(crate) fn is_pipe(&self) -> bool {
-    self.inner.is_pipe()
-  }
-
-  #[inline]
-  pub(crate) fn pid(&self) -> Result<i32, i32> {
-    self.inner.get_pid()
-  }
-
-  #[inline]
-  pub fn fileno(&self) -> Result<i32, i32> {
-    self.inner.get_fd()
   }
 
   #[inline]
@@ -467,7 +474,7 @@ impl FileHandle {
     let close_res = self.inner.close_impl();
 
     if let Buffer::Owned(p, sz) = &self.buf {
-      alloc::rs_free_sized((*p).cast(), *sz);
+      stdlib::alloc::rs_free_sized((*p).cast(), *sz);
     }
 
     flush_res.and(close_res)
@@ -484,7 +491,7 @@ impl FileHandle {
 
     if mode == BufferMode::None {
       if let Buffer::Owned(p, sz) = &self.buf {
-        alloc::rs_free_sized((*p).cast(), *sz);
+        stdlib::alloc::rs_free_sized((*p).cast(), *sz);
       }
 
       self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
@@ -495,14 +502,14 @@ impl FileHandle {
 
       if buf.is_null() {
         if let Buffer::Owned(p, _) = &self.buf {
-          let p: *mut u8 = alloc::rs_realloc((*p).cast(), size).cast();
+          let p: *mut u8 = stdlib::alloc::rs_realloc((*p).cast(), size).cast();
           if p.is_null() {
             return Err(errno::ENOMEM);
           }
 
           self.buf = Buffer::Owned(p, size);
         } else {
-          let p: *mut u8 = alloc::rs_calloc(size, 1).cast();
+          let p: *mut u8 = stdlib::alloc::rs_calloc(size, 1).cast();
           if p.is_null() {
             return Err(errno::ENOMEM);
           }
@@ -511,7 +518,7 @@ impl FileHandle {
         }
       } else {
         if let Buffer::Owned(p, sz) = &self.buf {
-          alloc::rs_free_sized((*p).cast(), *sz);
+          stdlib::alloc::rs_free_sized((*p).cast(), *sz);
         }
 
         self.buf = Buffer::Borrowed(buf, size);
@@ -858,5 +865,109 @@ impl FileHandle {
     self.eof = false;
 
     Ok(c)
+  }
+
+  pub fn getwc(&mut self) -> Result<u32, IOError> {
+    todo!()
+  }
+
+  #[inline]
+  pub fn getws(
+    &mut self,
+    buf: *mut u32,
+    n: i32
+  ) -> Result<*mut u32, IOError> {
+    if n <= 0 {
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    if !self.flags.can_read() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    if self.orientation == Some(FileOrientation::Narrow) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    self.wide(1);
+
+    self.prev_op = Some(FileOp::Read);
+
+    let sz = n as usize;
+
+    let s = unsafe { slice::from_raw_parts_mut(buf, sz) };
+    let mut n = sz - 1;
+    let mut k = 0usize;
+
+    while n != 0 {
+      let wc = match self.getwc() {
+        | Ok(wc) => wc,
+        | Err(e) => {
+          if k == 0 {
+            return Err(e);
+          }
+          break;
+        }
+      };
+
+      s[k] = wc;
+      k += 1;
+
+      if wc == '\n'.into() {
+        break;
+      }
+
+      n -= 1;
+    }
+
+    s[k] = 0;
+
+    Ok(buf)
+  }
+
+  #[inline]
+  pub fn ungetwc(
+    &mut self,
+    wc: wint_t
+  ) -> Result<wint_t, IOError> {
+    if wc == wchar::constants::WEOF || self.writing() || self.bufpos == 0 {
+      return Err(IOError::EndOfFile);
+    }
+
+    if self.orientation == Some(FileOrientation::Narrow) {
+      self.err = true;
+      return Err(IOError::EndOfFile);
+    }
+
+    self.wide(1);
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+
+    let result = (ctype.converter.c32tomb)(&mut buffer, wc);
+    if result < 0 {
+      self.err = true;
+      return Err(IOError::EndOfFile);
+    }
+
+    let len = result as usize;
+
+    if len > self.bufpos {
+      return Err(IOError::EndOfFile);
+    }
+
+    self.bufpos -= len;
+    self.bufread += len;
+
+    let buf = self.buf.as_mut_slice();
+    buf[self.bufpos..self.bufpos + len].copy_from_slice(&buffer[..len]);
+
+    self.eof = false;
+
+    Ok(wc)
   }
 }

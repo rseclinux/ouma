@@ -22,12 +22,21 @@ use {
 };
 
 pub mod char_format;
+pub mod file_consumer;
 pub mod float_format;
 pub mod integer_format;
 pub mod read_format;
 pub mod string_consumer;
 pub mod string_format;
 pub mod utils;
+
+pub trait SChar:
+  Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy {
+}
+impl<T: Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy> SChar
+  for T
+{
+}
 
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ScanfArgument {

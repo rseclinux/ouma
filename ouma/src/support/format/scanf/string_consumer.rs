@@ -1,27 +1,14 @@
 use {
-  super::Consumer,
+  super::{Consumer, SChar},
   crate::{
     std::stdlib,
-    support::{
-      format::error::FormatError,
-      locale::ctype::CtypeObject,
-      traits::char::{CharToAscii, CharToUnicode}
-    }
+    support::{format::error::FormatError, locale::ctype::CtypeObject}
   },
-  core::slice,
-  num_traits::ConstZero
+  core::slice
 };
 
-pub trait SChar:
-  Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy {
-}
-impl<T: Into<CharToAscii> + CharToUnicode + PartialEq + ConstZero + Copy> SChar
-  for T
-{
-}
-
 #[derive(Debug)]
-pub struct StringConsumer<'a, T> {
+pub(crate) struct StringConsumer<'a, T> {
   buffer: &'a [T],
   consumed: usize,
   converted: usize,

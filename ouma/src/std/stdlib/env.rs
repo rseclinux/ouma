@@ -17,7 +17,7 @@ use {
 };
 
 #[unsafe(no_mangle)]
-static rs_environ: AtomicPtr<*mut c_char> = AtomicPtr::new(ptr::null_mut());
+pub static rs_environ: AtomicPtr<*mut c_char> = AtomicPtr::new(ptr::null_mut());
 
 #[inline]
 fn environ_get() -> *mut *mut c_char {

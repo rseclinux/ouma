@@ -1,17 +1,96 @@
 use {
   crate::{
-    std::stdio::constants,
+    std::{
+      errno,
+      stdio::{FILE, constants, global}
+    },
     support::{
       format::{
         error::FormatError,
-        scanf::{self, string_consumer::StringConsumer}
+        scanf::{self, file_consumer, string_consumer}
       },
       locale
     },
     types::{c_int, wchar_t}
   },
-  core::{ffi::VaList, slice}
+  core::{ffi::VaList, slice, sync::atomic::Ordering}
 };
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_fwscanf(
+  stream: *mut FILE,
+  format: *const wchar_t,
+  args: ...
+) -> c_int {
+  rs_vfwscanf(stream, format, args)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_wscanf(
+  format: *const wchar_t,
+  args: ...
+) -> c_int {
+  rs_vwscanf(format, args)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_swscanf(
+  buffer: *const wchar_t,
+  format: *const wchar_t,
+  args: ...
+) -> c_int {
+  rs_vswscanf(buffer, format, args)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_vfwscanf(
+  stream: *mut FILE,
+  format: *const wchar_t,
+  mut vlist: VaList
+) -> c_int {
+  if format.is_null() {
+    return 0;
+  }
+
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return 0;
+    }
+  };
+
+  let locale = locale::get_thread_locale();
+  let format = unsafe {
+    slice::from_raw_parts(format as *const u32, super::rs_wcslen(format))
+  };
+
+  stream.lock();
+
+  let mut consumer = file_consumer::FileConsumer::<u32>::new(stream);
+
+  let result = scanf::inner_scanf(&locale, &mut consumer, format, &mut vlist);
+
+  let converted = consumer.get_converted();
+
+  stream.unlock();
+
+  match result {
+    | Ok(_) => converted as c_int,
+    | Err(e) => match e {
+      | FormatError::EndOfFile if converted == 0 => constants::EOF,
+      | _ => converted as c_int
+    }
+  }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_vwscanf(
+  format: *const wchar_t,
+  vlist: VaList
+) -> c_int {
+  rs_vfwscanf(global::rs_stdin.load(Ordering::SeqCst), format, vlist)
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_vswscanf(
@@ -20,7 +99,7 @@ pub extern "C" fn rs_vswscanf(
   mut vlist: VaList
 ) -> c_int {
   if buffer.is_null() || format.is_null() {
-    return constants::EOF;
+    return 0;
   }
 
   let locale = locale::get_thread_locale();
@@ -31,7 +110,11 @@ pub extern "C" fn rs_vswscanf(
   };
 
   let mut consumer = unsafe {
-    StringConsumer::new(buffer as *const u32, super::rs_wcslen(buffer), ctype)
+    string_consumer::StringConsumer::new(
+      buffer as *const u32,
+      super::rs_wcslen(buffer),
+      ctype
+    )
   };
 
   let result = scanf::inner_scanf(&locale, &mut consumer, format, &mut vlist);
@@ -45,13 +128,4 @@ pub extern "C" fn rs_vswscanf(
       | _ => consumer.get_converted() as c_int
     }
   }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rs_swscanf(
-  buffer: *const wchar_t,
-  format: *const wchar_t,
-  args: ...
-) -> c_int {
-  rs_vswscanf(buffer, format, args)
 }

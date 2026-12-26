@@ -814,6 +814,11 @@ impl FileHandle {
       return Err(IOError::EndOfFile);
     }
 
+    if self.orientation == Some(FileOrientation::Wide) {
+      self.err = true;
+      return Err(IOError::EndOfFile);
+    }
+
     self.wide(-1);
 
     let c = c as u8;

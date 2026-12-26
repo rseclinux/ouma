@@ -646,6 +646,11 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
+    if self.orientation == Some(FileOrientation::Wide) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
     self.wide(-1);
 
     self.prev_op = Some(FileOp::Read);
@@ -718,6 +723,11 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
+    if self.orientation == Some(FileOrientation::Wide) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
     self.wide(-1);
 
     self.prev_op = Some(FileOp::Read);
@@ -748,6 +758,11 @@ impl FileHandle {
     if !self.flags.can_read() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
+    }
+
+    if self.orientation == Some(FileOrientation::Wide) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
     }
 
     self.wide(-1);

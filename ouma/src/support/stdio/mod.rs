@@ -674,14 +674,19 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    self.wide(-1);
+    if self.orientation.is_none() {
+      self.wide(-1);
+    }
 
     self.prev_op = Some(FileOp::Read);
 
     let mut out = unsafe { slice::from_raw_parts_mut(buffer, total) };
     let mut resid = out.len();
 
-    if self.bufmode == BufferMode::None && !buffer.is_null() {
+    if self.bufmode == BufferMode::None &&
+      !buffer.is_null() &&
+      self.bufread == 0
+    {
       let mut result = count;
 
       self.bufpos = 0;
@@ -751,7 +756,9 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    self.wide(-1);
+    if self.orientation.is_none() {
+      self.wide(-1);
+    }
 
     self.prev_op = Some(FileOp::Read);
 
@@ -788,7 +795,9 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    self.wide(-1);
+    if self.orientation.is_none() {
+      self.wide(-1);
+    }
 
     self.prev_op = Some(FileOp::Read);
 
@@ -857,8 +866,6 @@ impl FileHandle {
       return Err(IOError::EndOfFile);
     }
 
-    self.wide(-1);
-
     let c = c as u8;
 
     let buffer = self.buf.as_mut_slice();
@@ -873,8 +880,65 @@ impl FileHandle {
     Ok(c)
   }
 
-  pub fn getwc(&mut self) -> Result<u32, IOError> {
-    todo!()
+  #[inline]
+  pub fn getwc(&mut self) -> Result<wint_t, IOError> {
+    if !self.flags.can_read() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    if self.orientation == Some(FileOrientation::Narrow) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    if self.orientation.is_none() {
+      self.wide(1);
+    }
+
+    self.prev_op = Some(FileOp::Read);
+
+    if self.bufread == 0 {
+      self.refill()?;
+    }
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let mut wc: wint_t = 0;
+
+    loop {
+      let buffer = self.buf.as_slice();
+
+      let conv = (ctype.converter.mbtoc32)(
+        &mut wc,
+        &buffer[self.bufpos..self.bufpos + self.bufread],
+        &mut self.ps
+      );
+
+      if conv == -1 {
+        self.err = true;
+        return Err(IOError::Errno(errno::EILSEQ));
+      } else if conv == -2 {
+        match self.refill() {
+          | Ok(()) => continue,
+          | Err(IOError::EndOfFile) => {
+            self.err = true;
+            return Err(IOError::Errno(errno::EILSEQ));
+          },
+          | Err(e) => return Err(e)
+        };
+      } else if conv == 0 {
+        self.bufpos += 1;
+        self.bufread -= 1;
+        return Ok(0);
+      } else {
+        let conv = conv as usize;
+        self.bufpos += conv;
+        self.bufread -= conv;
+        return Ok(wc);
+      }
+    }
   }
 
   #[inline]
@@ -897,7 +961,9 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    self.wide(1);
+    if self.orientation.is_none() {
+      self.wide(1);
+    }
 
     self.prev_op = Some(FileOp::Read);
 
@@ -946,8 +1012,6 @@ impl FileHandle {
       self.err = true;
       return Err(IOError::EndOfFile);
     }
-
-    self.wide(1);
 
     let locale = locale::get_thread_locale();
     get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);

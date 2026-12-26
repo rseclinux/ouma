@@ -337,6 +337,16 @@ impl FileHandle {
   }
 
   #[inline]
+  pub(crate) fn is_pipe(&self) -> bool {
+    self.inner.is_pipe()
+  }
+
+  #[inline]
+  pub(crate) fn pid(&self) -> Result<i32, i32> {
+    self.inner.get_pid()
+  }
+
+  #[inline]
   pub fn fileno(&self) -> Result<i32, i32> {
     self.inner.get_fd()
   }

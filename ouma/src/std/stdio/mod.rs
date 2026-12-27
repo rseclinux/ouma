@@ -4,7 +4,7 @@ use {
     support::stdio::{FileHandle, IOError, SeekWhence},
     types::{c_char, c_int, c_long, mbstate_t, off_t, size_t}
   },
-  core::{ffi::c_void, ptr}
+  core::{ffi::c_void, mem, ptr}
 };
 
 pub mod constants;
@@ -303,7 +303,7 @@ pub extern "C" fn rs_fseek(
   whence: c_int
 ) -> c_int {
   const _: () = assert!(
-    core::mem::size_of::<c_long>() <= core::mem::size_of::<off_t>(),
+    mem::size_of::<c_long>() <= mem::size_of::<off_t>(),
     "ABI mismatch: c_long is wider than off_t"
   );
   rs_fseeko(stream, offset as off_t, whence)
@@ -380,7 +380,7 @@ pub extern "C" fn rs_fsetpos(
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_ftell(stream: *mut FILE) -> c_long {
   const _: () = assert!(
-    core::mem::size_of::<c_long>() <= core::mem::size_of::<off_t>(),
+    mem::size_of::<c_long>() <= mem::size_of::<off_t>(),
     "ABI mismatch: c_long is wider than off_t"
   );
   rs_ftello(stream) as c_long
@@ -411,7 +411,18 @@ pub extern "C" fn rs_ftello(stream: *mut FILE) -> off_t {
   }
 }
 
-// TODO: fwrite and puts
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_getw(stream: *mut FILE) -> c_int {
+  let mut x: c_int = 0;
+  let p: *mut c_int = &mut x;
+  if rs_fread(p as *mut c_void, mem::size_of::<c_int>(), 1, stream) == 1 {
+    x
+  } else {
+    constants::EOF
+  }
+}
+
+// TODO: fwrite, puts, putw
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_rewind(stream: *mut FILE) {

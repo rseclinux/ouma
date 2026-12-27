@@ -1,6 +1,7 @@
 #include "common.h"
 #include "common_locale.h"
 #include "common_mbstate.h"
+
 #include <cstdint>
 
 typedef int64_t rs_off_t;
@@ -37,6 +38,7 @@ extern "C"
   RS_FILE* rs_fopen(const char* filename, const char* mode);
   RS_FILE* rs_fdopen(int, const char*);
   RS_FILE* rs_freopen(const char* filename, const char* mode, RS_FILE* stream);
+
   int rs_fclose(RS_FILE* stream);
   int rs_fflush(RS_FILE* stream);
   int rs_setvbuf(RS_FILE* stream, char* buffer, int mode, size_t size);
@@ -84,7 +86,7 @@ extern "C"
   ssize_t rs_getdelim(char** lineptr, size_t* n, int delimitet, RS_FILE* steam);
   RS_FILE* rs_fmemopen(void*, size_t, const char*);
   int rs_getw(RS_FILE* stream);
-  int rs_putw(int w, RS_FILE* stream);
+  // int rs_putw(int w, RS_FILE* stream);
 
   // BSD/GNU
   int rs_fcloseall(void);

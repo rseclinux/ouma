@@ -784,8 +784,11 @@ impl FileHandle {
     size: usize,
     count: usize
   ) -> Result<usize, IOError> {
-    let total =
-      size.checked_mul(count).ok_or(IOError::Errno(errno::EOVERFLOW))?;
+    let Some(total) = size.checked_mul(count) else {
+      self.err = true;
+      return Err(IOError::Errno(errno::EOVERFLOW));
+    };
+
     if total == 0 {
       return Ok(0);
     }
@@ -808,9 +811,7 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    if self.orientation.is_none() {
-      self.wide(-1);
-    }
+    self.wide(-1);
 
     self.prev_op = Some(FileOp::Read);
 
@@ -885,6 +886,8 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
+    self.wide(-1);
+
     self.prev_op = Some(FileOp::Read);
 
     if self.bufread == 0 {
@@ -914,6 +917,8 @@ impl FileHandle {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
+
+    self.wide(-1);
 
     self.prev_op = Some(FileOp::Read);
 
@@ -998,6 +1003,8 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
+    self.wide(1);
+
     self.prev_op = Some(FileOp::Read);
 
     if self.bufread == 0 {
@@ -1057,6 +1064,8 @@ impl FileHandle {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
+
+    self.wide(1);
 
     self.prev_op = Some(FileOp::Read);
 

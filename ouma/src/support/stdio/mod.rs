@@ -120,21 +120,33 @@ impl FileFlags {
   }
 
   #[inline]
-  pub const fn stdin() -> Self {
-    let mode = MODE_READ;
-    Self { mode }
+  pub const fn read() -> Self {
+    Self { mode: MODE_READ | MODE_MODIFY }
   }
 
   #[inline]
-  pub const fn stdout() -> Self {
-    let mode = MODE_APPEND;
-    Self { mode }
+  pub const fn read_only() -> Self {
+    Self { mode: MODE_READ }
   }
 
   #[inline]
-  pub const fn stderr() -> Self {
-    let mode = MODE_APPEND;
-    Self { mode }
+  pub const fn write() -> Self {
+    Self { mode: MODE_WRITE | MODE_MODIFY }
+  }
+
+  #[inline]
+  pub const fn write_only() -> Self {
+    Self { mode: MODE_WRITE }
+  }
+
+  #[inline]
+  pub const fn append() -> Self {
+    Self { mode: MODE_APPEND | MODE_MODIFY }
+  }
+
+  #[inline]
+  pub const fn append_only() -> Self {
+    Self { mode: MODE_APPEND }
   }
 
   #[inline]
@@ -273,8 +285,9 @@ pub(crate) struct FileHandle {
   initial: [u8; 1],
   bufmode: BufferMode,
   buf: Buffer,
-  bufpos: usize,  // current position in (some) buffer
+  bufpos: usize,     // current position in (some) buffer
   bufread: usize, // number of bytes that have been read by a reading function
+  bufwritten: usize, // number of bytes that have been writtten by a writing function
   ps: mbstate_t,
   flags: FileFlags,
   orientation: Option<FileOrientation>,
@@ -289,11 +302,9 @@ impl FileHandle {
     inner: Box<dyn FileInner>,
     optbuf: Option<*mut u8>, // some functions like fmemopen might provide their own buffer from the start
     buflen: usize,
-    bufmode: i32,
+    bufmode: BufferMode,
     flags: FileFlags
   ) -> Result<Self, i32> {
-    let bufmode = BufferMode::from_raw(bufmode)?;
-
     let buf = match bufmode {
       | BufferMode::None => Buffer::Borrowed(ptr::dangling_mut(), 0),
       | _ => {
@@ -316,6 +327,7 @@ impl FileHandle {
       buf,
       bufpos: 0,
       bufread: 0,
+      bufwritten: 0,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -332,26 +344,27 @@ impl FileHandle {
     buflen: usize,
     bufmode: BufferMode,
     flags: FileFlags
-  ) -> Result<Self, i32> {
+  ) -> Self {
     let buf = match bufmode {
       | BufferMode::None => Buffer::Borrowed(ptr::dangling_mut(), 0),
       | _ => Buffer::Borrowed(buf, buflen)
     };
 
-    Ok(Self {
+    Self {
       inner,
       initial: [0],
       bufmode,
       buf,
       bufpos: 0,
       bufread: 0,
+      bufwritten: 0,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
       prev_op: None,
       err: false,
       eof: false
-    })
+    }
   }
 
   #[inline]
@@ -392,22 +405,17 @@ impl FileHandle {
   }
 
   #[inline]
-  pub fn fileno(&self) -> Result<i32, i32> {
-    self.inner.get_fd()
-  }
-
-  #[inline]
-  pub fn readable(&self) -> bool {
+  pub(crate) fn readable(&self) -> bool {
     self.flags.can_read()
   }
 
   #[inline]
-  pub fn writeable(&self) -> bool {
+  pub(crate) fn writeable(&self) -> bool {
     self.flags.can_write()
   }
 
   #[inline]
-  pub fn reading(&self) -> bool {
+  pub(crate) fn reading(&self) -> bool {
     if (self.readable() && !self.writeable()) ||
       self.prev_op == Some(FileOp::Read)
     {
@@ -418,7 +426,7 @@ impl FileHandle {
   }
 
   #[inline]
-  pub fn writing(&self) -> bool {
+  pub(crate) fn writing(&self) -> bool {
     if (!self.readable() && self.writeable()) ||
       self.prev_op == Some(FileOp::Write)
     {
@@ -426,6 +434,26 @@ impl FileHandle {
     }
 
     false
+  }
+
+  #[inline]
+  pub(crate) fn set_err(&mut self) {
+    self.err = true;
+  }
+
+  #[inline]
+  pub(crate) fn is_unoriented(&self) -> bool {
+    self.orientation.is_none()
+  }
+
+  #[inline]
+  pub(crate) fn is_narrow_oriented(&self) -> bool {
+    matches!(self.orientation, Some(FileOrientation::Narrow))
+  }
+
+  #[inline]
+  pub(crate) fn is_wide_oriented(&self) -> bool {
+    matches!(self.orientation, Some(FileOrientation::Wide))
   }
 
   #[inline]
@@ -442,6 +470,11 @@ impl FileHandle {
   #[inline]
   pub fn unlock(&self) {
     // TODO: ReentrantMutex
+  }
+
+  #[inline]
+  pub fn fileno(&self) -> Result<i32, i32> {
+    self.inner.get_fd()
   }
 
   #[inline]
@@ -509,29 +542,46 @@ impl FileHandle {
       return Err(errno::EBADF);
     }
 
-    let base = self.buf.as_slice();
-
-    let mut written = 0usize;
-    while written < self.bufpos {
-      let pending = &base[written..self.bufpos];
-
-      let amount = match self.inner.write_impl(pending) {
-        | Ok(a) => a,
-        | Err(e) => {
-          self.err = true;
-          return Err(e);
-        }
-      };
-
-      if amount == 0 {
-        self.err = true;
-        return Err(errno::EIO);
-      }
-
-      written += amount;
-    }
+    let mut remaining = self.bufpos;
 
     self.bufpos = 0;
+    self.bufwritten =
+      if self.bufmode == BufferMode::Full { self.buf.capacity() } else { 0 };
+
+    let mut offset = 0usize;
+    while remaining != 0 {
+      let base = self.buf.as_slice();
+      let result =
+        match self.inner.write_impl(&base[offset..offset + remaining]) {
+          | Ok(t) if t != 0 => Ok(t),
+          | Ok(_) => Err(errno::EIO),
+          | Err(e) => Err(e)
+        };
+
+      match result {
+        | Ok(t) => {
+          remaining -= t;
+          offset += t;
+        },
+        | Err(e) => {
+          if offset > 0 {
+            let buf = self.buf.as_mut_slice();
+            buf.copy_within(offset..offset + remaining, 0);
+          }
+
+          self.bufpos = remaining;
+
+          if self.bufmode == BufferMode::Full {
+            self.bufwritten -= remaining;
+          }
+
+          self.err = true;
+
+          return Err(e);
+        }
+      }
+    }
+
     self.prev_op = None;
     self.ps.reset();
 
@@ -596,6 +646,9 @@ impl FileHandle {
     }
 
     self.bufmode = mode;
+    self.bufpos = 0;
+    self.bufread = 0;
+    self.bufwritten = 0;
 
     Ok(())
   }
@@ -612,6 +665,7 @@ impl FileHandle {
 
     self.bufpos = 0;
     self.bufread = 0;
+    self.bufwritten = 0;
     self.eof = false;
     self.prev_op = None;
 
@@ -640,8 +694,20 @@ impl FileHandle {
     if let Some(op) = self.prev_op {
       match op {
         | FileOp::Read => offset -= self.bufread as off_t,
-        | FileOp::Write => offset += self.bufpos as off_t
+        | FileOp::Write => {
+          let n = self.bufpos as off_t;
+          if n > 0 {
+            if offset > off_t::MAX - n {
+              return Err(errno::EOVERFLOW);
+            }
+            offset += n;
+          }
+        }
       };
+    }
+
+    if offset < 0 {
+      return Err(errno::ESPIPE);
     }
 
     Ok(offset)
@@ -819,15 +885,6 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
-    if self.orientation == Some(FileOrientation::Wide) {
-      self.err = true;
-      return Err(IOError::Errno(errno::EINVAL));
-    }
-
-    if self.orientation.is_none() {
-      self.wide(-1);
-    }
-
     self.prev_op = Some(FileOp::Read);
 
     if self.bufread == 0 {
@@ -856,15 +913,6 @@ impl FileHandle {
     if !self.flags.can_read() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
-    }
-
-    if self.orientation == Some(FileOrientation::Wide) {
-      self.err = true;
-      return Err(IOError::Errno(errno::EINVAL));
-    }
-
-    if self.orientation.is_none() {
-      self.wide(-1);
     }
 
     self.prev_op = Some(FileOp::Read);
@@ -929,11 +977,6 @@ impl FileHandle {
       return Err(IOError::EndOfFile);
     }
 
-    if self.orientation == Some(FileOrientation::Wide) {
-      self.err = true;
-      return Err(IOError::EndOfFile);
-    }
-
     let c = c as u8;
 
     let buffer = self.buf.as_mut_slice();
@@ -953,15 +996,6 @@ impl FileHandle {
     if !self.flags.can_read() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
-    }
-
-    if self.orientation == Some(FileOrientation::Narrow) {
-      self.err = true;
-      return Err(IOError::Errno(errno::EINVAL));
-    }
-
-    if self.orientation.is_none() {
-      self.wide(1);
     }
 
     self.prev_op = Some(FileOp::Read);
@@ -1024,15 +1058,6 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
-    if self.orientation == Some(FileOrientation::Narrow) {
-      self.err = true;
-      return Err(IOError::Errno(errno::EINVAL));
-    }
-
-    if self.orientation.is_none() {
-      self.wide(1);
-    }
-
     self.prev_op = Some(FileOp::Read);
 
     let sz = n as usize;
@@ -1073,11 +1098,6 @@ impl FileHandle {
     wc: wint_t
   ) -> Result<wint_t, IOError> {
     if wc == wchar::constants::WEOF || self.writing() || self.bufpos == 0 {
-      return Err(IOError::EndOfFile);
-    }
-
-    if self.orientation == Some(FileOrientation::Narrow) {
-      self.err = true;
       return Err(IOError::EndOfFile);
     }
 

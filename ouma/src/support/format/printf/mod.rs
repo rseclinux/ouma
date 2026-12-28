@@ -20,6 +20,7 @@ use crate::support::float::intel_extended::F80;
 
 pub mod char_format;
 pub mod error_format;
+pub mod file_emitter;
 pub mod float_format;
 pub mod integer_format;
 pub mod numbered_args;
@@ -119,6 +120,9 @@ pub trait Emitter {
     Ok(())
   }
 }
+
+pub trait PChar: From<ascii::Char> + ConstZero + Copy {}
+impl<T: From<ascii::Char> + ConstZero + Copy> PChar for T {}
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PrintfFlags {

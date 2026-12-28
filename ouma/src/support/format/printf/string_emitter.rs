@@ -1,15 +1,11 @@
 use {
-  super::Emitter,
+  super::{Emitter, PChar},
   crate::{
     std::stdlib,
     support::{format::error::FormatError, locale::ctype::CtypeObject}
   },
-  core::{ascii::Char, mem, slice},
-  num_traits::ConstZero
+  core::{ascii::Char, mem, slice}
 };
-
-pub trait PChar: From<Char> + ConstZero + Copy {}
-impl<T: From<Char> + ConstZero + Copy> PChar for T {}
 
 #[derive(Debug)]
 pub struct BufferedEmitter<'a, T> {

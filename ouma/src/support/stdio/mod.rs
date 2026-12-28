@@ -1462,4 +1462,55 @@ impl FileHandle {
 
     Ok(total)
   }
+
+  #[inline]
+  pub fn putwc(
+    &mut self,
+    ch: u32
+  ) -> Result<u32, IOError> {
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(1);
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+    let len = (ctype.converter.c32tomb)(&mut buffer, ch);
+    if len < 0 {
+      self.err = true;
+      return Err(IOError::Errno(errno::EILSEQ));
+    }
+
+    let len = len as usize;
+    let p = buffer[..len].as_ptr();
+
+    self.write(p, 1, len).map(|_| ch)
+  }
+
+  #[inline]
+  pub fn putws(
+    &mut self,
+    s: &[u32]
+  ) -> Result<(), IOError> {
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(1);
+
+    let mut k = 0usize;
+
+    while let Some(c32) = s.get(k).copied() {
+      self.putwc(c32)?;
+
+      k += 1;
+    }
+
+    Ok(())
+  }
 }

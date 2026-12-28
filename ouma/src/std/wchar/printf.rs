@@ -1,11 +1,16 @@
 use {
   crate::{
-    std::{errno, stdlib},
+    std::{
+      errno,
+      stdio::{self, FILE},
+      stdlib
+    },
     support::{
       format::{
         error::FormatError,
         printf::{
           self,
+          file_emitter::FileEmitter,
           string_emitter::{AllocatedEmitter, BufferedEmitter}
         }
       },
@@ -13,42 +18,33 @@ use {
     },
     types::{c_int, size_t, wchar_t}
   },
-  core::{ffi::VaList, slice}
+  core::{ffi::VaList, slice, sync::atomic::Ordering}
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn rs_vswprintf(
-  buffer: *mut wchar_t,
-  count: size_t,
+pub unsafe extern "C" fn rs_aswprintf(
+  strp: *mut *mut wchar_t,
   format: *const wchar_t,
-  vlist: VaList
+  args: ...
 ) -> c_int {
-  let format = unsafe {
-    slice::from_raw_parts(format as *const u32, super::rs_wcslen(format))
-  };
-  let locale = locale::get_thread_locale();
+  rs_vaswprintf(strp, format, args)
+}
 
-  get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_fwprintf(
+  stream: *mut FILE,
+  format: *const wchar_t,
+  args: ...
+) -> c_int {
+  rs_vfwprintf(stream, format, args)
+}
 
-  let mut emitter = BufferedEmitter::new(buffer as *mut u32, count, ctype);
-
-  let result = printf::inner_printf(&locale, &mut emitter, format, vlist);
-
-  if count > 0 {
-    let written = emitter.get_written();
-    let terminate = if written < count - 1 { written } else { count - 1 };
-    emitter.buffer[terminate] = 0;
-  }
-
-  match result {
-    | Err(x) => {
-      if matches!(x, FormatError::Overflow | FormatError::InvalidSequence) {
-        errno::set_errno(x.to_errno());
-      }
-      -1
-    },
-    | Ok(x) => x as c_int
-  }
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_wprintf(
+  format: *const wchar_t,
+  args: ...
+) -> c_int {
+  rs_vwprintf(format, args)
 }
 
 #[unsafe(no_mangle)]
@@ -103,10 +99,94 @@ pub extern "C" fn rs_vaswprintf(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rs_aswprintf(
-  strp: *mut *mut wchar_t,
+pub extern "C" fn rs_vfwprintf(
+  stream: *mut FILE,
   format: *const wchar_t,
-  args: ...
+  vlist: VaList
 ) -> c_int {
-  rs_vaswprintf(strp, format, args)
+  let format = unsafe {
+    slice::from_raw_parts(format as *const u32, super::rs_wcslen(format))
+  };
+
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return -1;
+    }
+  };
+
+  let locale = locale::get_thread_locale();
+
+  stream.lock();
+
+  if stream.is_narrow_oriented() {
+    stream.set_err();
+    stream.unlock();
+    errno::set_errno(errno::EILSEQ);
+    return -1;
+  }
+
+  if stream.is_unoriented() {
+    stream.wide(1);
+  }
+
+  let mut emitter = FileEmitter::<u32>::new(stream);
+
+  let result = printf::inner_printf(locale, &mut emitter, format, vlist);
+
+  stream.unlock();
+
+  match result {
+    | Err(x) => {
+      if !matches!(x, FormatError::BadMatch | FormatError::EndOfFile) {
+        errno::set_errno(x.to_errno());
+      }
+      -1
+    },
+    | Ok(x) => x as c_int
+  }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_vwprintf(
+  format: *const wchar_t,
+  vlist: VaList
+) -> c_int {
+  rs_vfwprintf(stdio::streams::rs_stdout.load(Ordering::SeqCst), format, vlist)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_vswprintf(
+  buffer: *mut wchar_t,
+  count: size_t,
+  format: *const wchar_t,
+  vlist: VaList
+) -> c_int {
+  let format = unsafe {
+    slice::from_raw_parts(format as *const u32, super::rs_wcslen(format))
+  };
+  let locale = locale::get_thread_locale();
+
+  get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+  let mut emitter = BufferedEmitter::new(buffer as *mut u32, count, ctype);
+
+  let result = printf::inner_printf(&locale, &mut emitter, format, vlist);
+
+  if count > 0 {
+    let written = emitter.get_written();
+    let terminate = if written < count - 1 { written } else { count - 1 };
+    emitter.buffer[terminate] = 0;
+  }
+
+  match result {
+    | Err(x) => {
+      if matches!(x, FormatError::Overflow | FormatError::InvalidSequence) {
+        errno::set_errno(x.to_errno());
+      }
+      -1
+    },
+    | Ok(x) => x as c_int
+  }
 }

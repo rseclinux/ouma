@@ -67,6 +67,17 @@ pub extern "C" fn rs_vfwscanf(
 
   stream.lock();
 
+  if stream.is_narrow_oriented() {
+    stream.set_err();
+    stream.unlock();
+    errno::set_errno(errno::EILSEQ);
+    return 0;
+  }
+
+  if stream.is_unoriented() {
+    stream.wide(1);
+  }
+
   let mut consumer = file_consumer::FileConsumer::<u32>::new(stream);
 
   let result = scanf::inner_scanf(&locale, &mut consumer, format, &mut vlist);

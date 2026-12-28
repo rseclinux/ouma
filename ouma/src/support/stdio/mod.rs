@@ -7,7 +7,7 @@ use {
       wchar
     },
     support::locale,
-    types::{mbstate_t, off_t, wint_t}
+    types::{mbstate_t, off_t}
   },
   allocator_api2::boxed::Box,
   core::{ptr, slice}
@@ -375,6 +375,9 @@ pub(crate) struct FileHandle {
   eof: bool
 }
 
+// C wrappers are backed by FileHandle's Reentrant Mutex
+// if you use *_unlocked routines on global streams such as stdout
+// I feel so sorry for you :^)
 unsafe impl Sync for FileHandle {}
 
 impl FileHandle {
@@ -410,7 +413,7 @@ impl FileHandle {
       buf,
       bufpos: 0,
       bufread: 0,
-      bufwritten: 0,
+      bufwritten: if matches!(bufmode, BufferMode::None) { 0 } else { buflen },
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -442,7 +445,7 @@ impl FileHandle {
       buf,
       bufpos: 0,
       bufread: 0,
-      bufwritten: 0,
+      bufwritten: if matches!(bufmode, BufferMode::None) { 0 } else { buflen },
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -631,7 +634,11 @@ impl FileHandle {
 
     self.bufpos = 0;
     self.bufwritten =
-      if self.bufmode == BufferMode::Full { self.buf.capacity() } else { 0 };
+      if self.bufmode == BufferMode::Full || self.bufmode == BufferMode::Line {
+        self.buf.capacity()
+      } else {
+        0
+      };
 
     let mut offset = 0usize;
     while remaining != 0 {
@@ -656,9 +663,7 @@ impl FileHandle {
 
           self.bufpos = remaining;
 
-          if self.bufmode == BufferMode::Full {
-            self.bufwritten -= remaining;
-          }
+          self.bufwritten -= remaining;
 
           self.err = true;
 
@@ -733,7 +738,12 @@ impl FileHandle {
     self.bufmode = mode;
     self.bufpos = 0;
     self.bufread = 0;
-    self.bufwritten = 0;
+    self.bufwritten =
+      if self.bufmode == BufferMode::Full || self.bufmode == BufferMode::Line {
+        self.buf.capacity()
+      } else {
+        0
+      };
 
     Ok(())
   }
@@ -750,7 +760,12 @@ impl FileHandle {
 
     self.bufpos = 0;
     self.bufread = 0;
-    self.bufwritten = 0;
+    self.bufwritten =
+      if self.bufmode == BufferMode::Full || self.bufmode == BufferMode::Line {
+        self.buf.capacity()
+      } else {
+        0
+      };
     self.eof = false;
     self.prev_op = None;
 
@@ -1082,7 +1097,7 @@ impl FileHandle {
   }
 
   #[inline]
-  pub fn getwc(&mut self) -> Result<wint_t, IOError> {
+  pub fn getwc(&mut self) -> Result<u32, IOError> {
     if !self.flags.can_read() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
@@ -1099,7 +1114,7 @@ impl FileHandle {
     let locale = locale::get_thread_locale();
     get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-    let mut wc: wint_t = 0;
+    let mut wc = 0u32;
 
     loop {
       let buffer = self.buf.as_slice();
@@ -1189,8 +1204,8 @@ impl FileHandle {
   #[inline]
   pub fn ungetwc(
     &mut self,
-    wc: wint_t
-  ) -> Result<wint_t, IOError> {
+    wc: u32
+  ) -> Result<u32, IOError> {
     if wc == wchar::constants::WEOF || self.writing() || self.bufpos == 0 {
       return Err(IOError::EndOfFile);
     }
@@ -1221,5 +1236,155 @@ impl FileHandle {
     self.eof = false;
 
     Ok(wc)
+  }
+
+  #[inline]
+  fn copy_from_write(
+    &mut self,
+    buf: &[u8]
+  ) {
+    debug_assert!(buf.len() <= self.bufwritten);
+    debug_assert!(self.bufpos + self.bufwritten == self.buf.capacity());
+
+    let pos = self.bufpos;
+    let target = self.buf.as_mut_slice();
+    target[pos..pos + buf.len()].copy_from_slice(buf);
+  }
+
+  #[inline]
+  pub fn write(
+    &mut self,
+    buffer: *const u8,
+    size: usize,
+    count: usize
+  ) -> Result<usize, IOError> {
+    let Some(total) = size.checked_mul(count) else {
+      self.err = true;
+      return Err(IOError::Errno(errno::EOVERFLOW));
+    };
+
+    if total == 0 {
+      return Ok(0);
+    }
+
+    if buffer.is_null() {
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    if self.orientation == Some(FileOrientation::Wide) {
+      self.err = true;
+      return Err(IOError::Errno(errno::EINVAL));
+    }
+
+    self.wide(-1);
+
+    self.prev_op = Some(FileOp::Write);
+
+    let mut buf = unsafe { slice::from_raw_parts(buffer as *const u8, total) };
+    let mut bytes = 0usize;
+    let mut n = total;
+
+    match self.bufmode {
+      | BufferMode::Full => {
+        while n != 0 {
+          let mut written = self.bufwritten;
+
+          if self.bufpos != 0 && n > written {
+            self.copy_from_write(&buf[..written]);
+            self.bufpos += written;
+
+            if let Err(e) = self.flush() {
+              return Err(IOError::Partial(bytes / size, Some(e)));
+            }
+          } else if n >= self.buf.capacity() {
+            let result = self.inner.write_impl(&buf[..written]);
+            match result {
+              | Ok(w) if w > 0 => written = w,
+              | Ok(_) => {
+                self.err = true;
+                return Err(IOError::Partial(bytes / size, Some(errno::EIO)));
+              },
+              | Err(e) => {
+                self.err = true;
+                return Err(IOError::Partial(bytes / size, Some(e)));
+              }
+            };
+          } else {
+            written = n;
+
+            self.copy_from_write(&buf[..written]);
+
+            self.bufwritten -= written;
+            self.bufpos += written;
+          }
+
+          buf = &buf[written..];
+          n -= written;
+          bytes += written;
+        }
+      },
+      | BufferMode::Line => {
+        while n != 0 {
+          let nlpos =
+            if let Some(nl) = buf[..n].iter().position(|&ch| ch == b'\n') {
+              nl + 1
+            } else {
+              n + 1
+            };
+
+          let s = nlpos.min(n);
+          let mut written = self.bufwritten;
+
+          if self.bufpos != 0 && s > written {
+            self.copy_from_write(&buf[..written]);
+            self.bufpos += written;
+
+            if let Err(e) = self.flush() {
+              return Err(IOError::Partial(bytes / size, Some(e)));
+            }
+          } else if s >= self.buf.capacity() {
+            let result = self.inner.write_impl(&buf[..written]);
+            match result {
+              | Ok(w) if w > 0 => written = w,
+              | Ok(_) => {
+                self.err = true;
+                return Err(IOError::Partial(bytes / size, Some(errno::EIO)));
+              },
+              | Err(e) => {
+                self.err = true;
+                return Err(IOError::Partial(bytes / size, Some(e)));
+              }
+            };
+          } else {
+            written = s;
+
+            self.copy_from_write(&buf[..written]);
+
+            self.bufwritten -= written;
+            self.bufpos += written;
+          }
+
+          if written == nlpos {
+            if let Err(e) = self.flush() {
+              return Err(IOError::Partial(bytes / size, Some(e)));
+            }
+          }
+
+          buf = &buf[written..];
+          n -= written;
+          bytes += written;
+        }
+      },
+      | BufferMode::None => todo!()
+    };
+
+    self.prev_op = Some(FileOp::Write);
+
+    Ok(bytes / size)
   }
 }

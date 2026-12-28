@@ -412,6 +412,43 @@ pub extern "C" fn rs_ftello(stream: *mut FILE) -> off_t {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn rs_fwrite(
+  ptr: *const c_void,
+  size: size_t,
+  count: size_t,
+  stream: *mut FILE
+) -> size_t {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return 0;
+    }
+  };
+
+  stream.lock();
+
+  let result = stream.write(ptr.cast(), size, count);
+
+  stream.unlock();
+
+  match result {
+    | Ok(n) => n,
+    | Err(IOError::EndOfFile) => 0,
+    | Err(IOError::Errno(e)) => {
+      errno::set_errno(e);
+      0
+    },
+    | Err(IOError::Partial(n, e)) => {
+      if let Some(err) = e {
+        errno::set_errno(err);
+      }
+      n
+    }
+  }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn rs_getw(stream: *mut FILE) -> c_int {
   let mut x: c_int = 0;
   let p: *mut c_int = &mut x;
@@ -422,7 +459,7 @@ pub extern "C" fn rs_getw(stream: *mut FILE) -> c_int {
   }
 }
 
-// TODO: fwrite, puts, putw
+// TODO: puts, putw
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_rewind(stream: *mut FILE) {

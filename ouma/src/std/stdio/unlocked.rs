@@ -166,7 +166,38 @@ pub extern "C" fn rs_fread_unlocked(
   }
 }
 
-// TODO: fwrite_unlocked, puts_unlocked
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_fwrite_unlocked(
+  ptr: *const c_void,
+  size: size_t,
+  count: size_t,
+  stream: *mut FILE
+) -> size_t {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return 0;
+    }
+  };
+
+  match stream.write(ptr.cast(), size, count) {
+    | Ok(n) => n,
+    | Err(IOError::EndOfFile) => 0,
+    | Err(IOError::Errno(e)) => {
+      errno::set_errno(e);
+      0
+    },
+    | Err(IOError::Partial(n, e)) => {
+      if let Some(err) = e {
+        errno::set_errno(err);
+      }
+      n
+    }
+  }
+}
+
+// TODO: puts_unlocked
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_ungetc_unlocked(

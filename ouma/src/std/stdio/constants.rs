@@ -11,7 +11,6 @@ pub const EOF: c_int = -1;
 pub const BUFSIZ: usize = 8192;
 pub const FILENAME_MAX: usize = 4096;
 pub const FOPEN_MAX: usize = 16;
-pub const TMP_MAX: usize = 238328;
 
 pub const SEEK_SET: c_int = 0;
 pub const SEEK_CUR: c_int = 1;

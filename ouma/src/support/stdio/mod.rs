@@ -10,7 +10,7 @@ use {
     types::{mbstate_t, off_t}
   },
   allocator_api2::boxed::Box,
-  core::{ptr, slice}
+  core::{ffi::CStr, ptr, slice}
 };
 
 pub mod fdio;
@@ -1276,16 +1276,9 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EBADF));
     }
 
-    if self.orientation == Some(FileOrientation::Wide) {
-      self.err = true;
-      return Err(IOError::Errno(errno::EINVAL));
-    }
-
-    self.wide(-1);
-
     self.prev_op = Some(FileOp::Write);
 
-    let mut buf = unsafe { slice::from_raw_parts(buffer as *const u8, total) };
+    let mut buf = unsafe { slice::from_raw_parts(buffer, total) };
     let mut bytes = 0usize;
     let mut n = total;
 
@@ -1380,11 +1373,93 @@ impl FileHandle {
           bytes += written;
         }
       },
-      | BufferMode::None => todo!()
+      | BufferMode::None => {
+        while n != 0 {
+          let result = self.inner.write_impl(&buf[..n]);
+          let written = match result {
+            | Ok(w) if w > 0 => w,
+            | Ok(_) => {
+              self.err = true;
+              return Err(IOError::Partial(bytes / size, Some(errno::EIO)));
+            },
+            | Err(e) => {
+              self.err = true;
+              return Err(IOError::Partial(bytes / size, Some(e)));
+            }
+          };
+
+          buf = &buf[written..];
+          n -= written;
+          bytes += written;
+        }
+      }
     };
 
     self.prev_op = Some(FileOp::Write);
 
     Ok(bytes / size)
+  }
+
+  #[inline]
+  pub fn putc(
+    &mut self,
+    ch: u8
+  ) -> Result<u8, IOError> {
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    let p: *const u8 = &ch;
+    if let Err(e) = self.write(p, 1, 1) { Err(e) } else { Ok(ch) }
+  }
+
+  #[inline]
+  pub fn puts(
+    &mut self,
+    s: &CStr
+  ) -> Result<i32, IOError> {
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    let bytes = s.to_bytes();
+
+    self
+      .write(bytes.as_ptr(), 1, bytes.len())
+      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))
+  }
+
+  #[inline]
+  pub(crate) fn puts_(
+    &mut self,
+    s: &CStr
+  ) -> Result<i32, IOError> {
+    const NEWLINE: u8 = b'\n';
+
+    if !self.flags.can_write() {
+      self.err = true;
+      return Err(IOError::Errno(errno::EBADF));
+    }
+
+    self.wide(-1);
+
+    let bytes = s.to_bytes();
+
+    let c1 = self
+      .write(bytes.as_ptr(), 1, bytes.len())
+      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))?;
+    let c2 = self
+      .write(&NEWLINE, 1, 1)
+      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))?;
+
+    let total = c1.wrapping_add(c2);
+
+    Ok(total)
   }
 }

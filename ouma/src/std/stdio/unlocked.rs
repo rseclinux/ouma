@@ -5,7 +5,11 @@ use {
     support::stdio::IOError,
     types::{c_char, c_int, size_t}
   },
-  core::{ffi::c_void, ptr}
+  core::{
+    ffi::{CStr, c_void},
+    ptr,
+    sync::atomic::Ordering
+  }
 };
 
 #[unsafe(no_mangle)]
@@ -133,7 +137,71 @@ pub extern "C" fn rs_fileno_unlocked(stream: *mut FILE) -> c_int {
   }
 }
 
-// TODO: fputc_unlocked, fputs_unlocked
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_fputc_unlocked(
+  c: c_int,
+  stream: *mut FILE
+) -> c_int {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return super::constants::EOF;
+    }
+  };
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+
+    errno::set_errno(errno::EINVAL);
+
+    return super::constants::EOF;
+  }
+
+  match stream.putc(c as u8) {
+    | Ok(result) => result as c_int,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      super::constants::EOF
+    }
+  }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_fputs_unlocked(
+  s: *const c_char,
+  stream: *mut FILE
+) -> c_int {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return super::constants::EOF;
+    }
+  };
+
+  let s = unsafe { CStr::from_ptr(s) };
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+
+    errno::set_errno(errno::EINVAL);
+
+    return super::constants::EOF;
+  }
+
+  match stream.puts(s) {
+    | Ok(result) => result,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      super::constants::EOF
+    }
+  }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_fread_unlocked(
@@ -181,6 +249,16 @@ pub extern "C" fn rs_fwrite_unlocked(
     }
   };
 
+  if stream.is_wide_oriented() {
+    stream.set_err();
+
+    errno::set_errno(errno::EINVAL);
+
+    return 0;
+  }
+
+  stream.wide(-1);
+
   match stream.write(ptr.cast(), size, count) {
     | Ok(n) => n,
     | Err(IOError::EndOfFile) => 0,
@@ -197,7 +275,38 @@ pub extern "C" fn rs_fwrite_unlocked(
   }
 }
 
-// TODO: puts_unlocked
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_puts_unlocked(s: *const c_char) -> c_int {
+  let stream = match unsafe {
+    FILE::from_raw(super::streams::rs_stdout.load(Ordering::SeqCst))
+  } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return super::constants::EOF;
+    }
+  };
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+
+    errno::set_errno(errno::EINVAL);
+
+    return 0;
+  }
+
+  let s = unsafe { CStr::from_ptr(s) };
+
+  match stream.puts_(s) {
+    | Ok(result) => result,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      super::constants::EOF
+    }
+  }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_ungetc_unlocked(

@@ -43,13 +43,13 @@ extern "C"
   int rs_fflush(RS_FILE* stream);
   int rs_setvbuf(RS_FILE* stream, char* buffer, int mode, size_t size);
   size_t rs_fread(void* buffer, size_t size, size_t count, RS_FILE* stream);
-  // size_t rs_fwrite(const void*, size_t, size_t, RS_FILE*);
+  size_t rs_fwrite(const void*, size_t, size_t, RS_FILE*);
   int rs_fgetc(RS_FILE* stream);
   char* rs_fgets(char* str, int count, RS_FILE* stream);
   int rs_ungetc(int ch, RS_FILE* stream);
-  // int rs_fputc(int ch, RS_FILE* stream);
-  // int rs_fputs(const char* str, RS_FILE* stream);
-  // int rs_puts(const char* str);
+  int rs_fputc(int ch, RS_FILE* stream);
+  int rs_fputs(const char* str, RS_FILE* stream);
+  int rs_puts(const char* str);
   long rs_ftell(RS_FILE* stream);
   rs_off_t rs_ftello(RS_FILE*);
   int rs_fgetpos(RS_FILE* stream, rs_fpos_t* pos);
@@ -68,12 +68,12 @@ extern "C"
 
   int rs_fflush_unlocked(RS_FILE*);
   size_t rs_fread_unlocked(void*, size_t, size_t, RS_FILE*);
-  // size_t rs_fwrite_unlocked(const void*, size_t, size_t, RS_FILE*);
+  size_t rs_fwrite_unlocked(const void*, size_t, size_t, RS_FILE*);
   int rs_fgetc_unlocked(RS_FILE*);
-  // int rs_fputc_unlocked(int, RS_FILE*);
+  int rs_fputc_unlocked(int, RS_FILE*);
   char* rs_fgets_unlocked(char*, int, RS_FILE*);
-  // int rs_fputs_unlocked(const char*, RS_FILE*);
-  // int rs_puts_unlocked(const char* str);
+  int rs_fputs_unlocked(const char*, RS_FILE*);
+  int rs_puts_unlocked(const char* str);
   int rs_feof_unlocked(RS_FILE* stream);
   int rs_ferror_unlocked(RS_FILE* stream);
   void rs_clearerr_unlocked(RS_FILE* stream);
@@ -86,7 +86,7 @@ extern "C"
   ssize_t rs_getdelim(char** lineptr, size_t* n, int delimitet, RS_FILE* steam);
   RS_FILE* rs_fmemopen(void*, size_t, const char*);
   int rs_getw(RS_FILE* stream);
-  // int rs_putw(int w, RS_FILE* stream);
+  int rs_putw(int w, RS_FILE* stream);
 
   // BSD/GNU
   int rs_fcloseall(void);

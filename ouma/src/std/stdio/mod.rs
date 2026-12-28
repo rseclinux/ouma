@@ -4,7 +4,12 @@ use {
     support::stdio::{FileHandle, IOError, SeekWhence},
     types::{c_char, c_int, c_long, mbstate_t, off_t, size_t}
   },
-  core::{ffi::c_void, mem, ptr}
+  core::{
+    ffi::{CStr, c_void},
+    mem,
+    ptr,
+    sync::atomic::Ordering
+  }
 };
 
 pub mod constants;
@@ -142,6 +147,8 @@ pub extern "C" fn rs_fgetc(stream: *mut FILE) -> c_int {
     stream.set_err();
     stream.unlock();
 
+    errno::set_errno(errno::EINVAL);
+
     return constants::EOF;
   }
 
@@ -214,6 +221,8 @@ pub extern "C" fn rs_fgets(
     stream.set_err();
     stream.unlock();
 
+    errno::set_errno(errno::EINVAL);
+
     return ptr::null_mut();
   }
 
@@ -257,7 +266,85 @@ pub extern "C" fn rs_fileno(stream: *mut FILE) -> c_int {
   }
 }
 
-// TODO: fputc, fputs
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_fputc(
+  c: c_int,
+  stream: *mut FILE
+) -> c_int {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return constants::EOF;
+    }
+  };
+
+  stream.lock();
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+    stream.unlock();
+
+    errno::set_errno(errno::EINVAL);
+
+    return constants::EOF;
+  }
+
+  let result = stream.putc(c as u8);
+
+  stream.unlock();
+
+  match result {
+    | Ok(result) => result as c_int,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      constants::EOF
+    }
+  }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_fputs(
+  s: *const c_char,
+  stream: *mut FILE
+) -> c_int {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return constants::EOF;
+    }
+  };
+
+  let s = unsafe { CStr::from_ptr(s) };
+
+  stream.lock();
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+    stream.unlock();
+
+    errno::set_errno(errno::EINVAL);
+
+    return constants::EOF;
+  }
+
+  let result = stream.puts(s);
+
+  stream.unlock();
+
+  match result {
+    | Ok(result) => result,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      constants::EOF
+    }
+  }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_fread(
@@ -428,6 +515,17 @@ pub extern "C" fn rs_fwrite(
 
   stream.lock();
 
+  if stream.is_wide_oriented() {
+    stream.set_err();
+    stream.unlock();
+
+    errno::set_errno(errno::EINVAL);
+
+    return 0;
+  }
+
+  stream.wide(-1);
+
   let result = stream.write(ptr.cast(), size, count);
 
   stream.unlock();
@@ -459,7 +557,85 @@ pub extern "C" fn rs_getw(stream: *mut FILE) -> c_int {
   }
 }
 
-// TODO: puts, putw
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_puts(s: *const c_char) -> c_int {
+  let stream = match unsafe {
+    FILE::from_raw(streams::rs_stdout.load(Ordering::SeqCst))
+  } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return constants::EOF;
+    }
+  };
+
+  let s = unsafe { CStr::from_ptr(s) };
+
+  stream.lock();
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+    stream.unlock();
+
+    errno::set_errno(errno::EINVAL);
+
+    return constants::EOF;
+  }
+
+  let result = stream.puts_(s);
+
+  stream.unlock();
+
+  match result {
+    | Ok(result) => result,
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      constants::EOF
+    }
+  }
+}
+
+pub extern "C" fn rs_putw(
+  w: c_int,
+  stream: *mut FILE
+) -> c_int {
+  let stream = match unsafe { FILE::from_raw(stream) } {
+    | Ok(s) => s,
+    | Err(e) => {
+      errno::set_errno(e);
+      return constants::EOF;
+    }
+  };
+
+  let p: *const c_int = &w;
+
+  stream.lock();
+
+  if stream.is_wide_oriented() {
+    stream.set_err();
+    stream.unlock();
+
+    errno::set_errno(errno::EINVAL);
+
+    return constants::EOF;
+  }
+
+  let result = stream.write(p.cast(), mem::size_of::<c_int>(), 1);
+
+  stream.unlock();
+
+  match result {
+    | Ok(result) => c_int::try_from(result).unwrap_or(c_int::MAX),
+    | Err(e) => {
+      if let Some(err) = e.get_errno() {
+        errno::set_errno(err);
+      }
+      constants::EOF
+    }
+  }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_rewind(stream: *mut FILE) {

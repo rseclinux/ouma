@@ -13,6 +13,8 @@ use {
   core::{ptr, slice}
 };
 
+pub mod fdio;
+
 #[derive(Debug, Clone, Copy)]
 #[repr(u8)]
 pub(crate) enum SeekWhence {
@@ -42,7 +44,7 @@ impl SeekWhence {
   }
 }
 
-pub(crate) trait FileInner {
+pub(crate) trait FileInner: 'static + Sync {
   fn read_impl(
     &mut self,
     buf: &mut [u8]
@@ -279,9 +281,86 @@ impl IOError {
   }
 }
 
+enum InnerOwnership {
+  Global(&'static mut dyn FileInner),
+  Owned(Box<dyn FileInner>)
+}
+
+impl InnerOwnership {
+  #[inline]
+  fn read_impl(
+    &mut self,
+    buf: &mut [u8]
+  ) -> Result<usize, i32> {
+    match self {
+      | Self::Global(g) => g.read_impl(buf),
+      | Self::Owned(o) => o.read_impl(buf)
+    }
+  }
+
+  #[inline]
+  fn write_impl(
+    &mut self,
+    buf: &[u8]
+  ) -> Result<usize, i32> {
+    match self {
+      | Self::Global(g) => g.write_impl(buf),
+      | Self::Owned(o) => o.write_impl(buf)
+    }
+  }
+
+  #[inline]
+  fn seek_impl(
+    &mut self,
+    offset: off_t,
+    whence: SeekWhence
+  ) -> Result<off_t, i32> {
+    {
+      match self {
+        | Self::Global(g) => g.seek_impl(offset, whence),
+        | Self::Owned(o) => o.seek_impl(offset, whence)
+      }
+    }
+  }
+
+  #[inline]
+  fn close_impl(&mut self) -> Result<(), i32> {
+    {
+      match self {
+        | Self::Global(g) => g.close_impl(),
+        | Self::Owned(o) => o.close_impl()
+      }
+    }
+  }
+
+  #[inline]
+  fn get_fd(&self) -> Result<i32, i32> {
+    match self {
+      | Self::Global(g) => g.get_fd(),
+      | Self::Owned(o) => o.get_fd()
+    }
+  }
+
+  #[inline]
+  fn get_pid(&self) -> Result<i32, i32> {
+    match self {
+      | Self::Global(g) => g.get_pid(),
+      | Self::Owned(o) => o.get_pid()
+    }
+  }
+
+  #[inline]
+  fn is_pipe(&self) -> bool {
+    match self {
+      | Self::Global(g) => g.is_pipe(),
+      | Self::Owned(o) => o.is_pipe()
+    }
+  }
+}
+
 #[repr(C)]
 pub(crate) struct FileHandle {
-  inner: Box<dyn FileInner>,
+  inner: InnerOwnership,
   initial: [u8; 1],
   bufmode: BufferMode,
   buf: Buffer,
@@ -295,6 +374,8 @@ pub(crate) struct FileHandle {
   err: bool,
   eof: bool
 }
+
+unsafe impl Sync for FileHandle {}
 
 impl FileHandle {
   #[inline]
@@ -320,6 +401,8 @@ impl FileHandle {
       }
     };
 
+    let inner = InnerOwnership::Owned(inner);
+
     Ok(Self {
       inner,
       initial: [0],
@@ -339,7 +422,7 @@ impl FileHandle {
 
   #[inline]
   pub const fn fd(
-    inner: Box<dyn FileInner>,
+    inner: &'static mut dyn FileInner,
     buf: *mut u8,
     buflen: usize,
     bufmode: BufferMode,
@@ -349,6 +432,8 @@ impl FileHandle {
       | BufferMode::None => Buffer::Borrowed(ptr::dangling_mut(), 0),
       | _ => Buffer::Borrowed(buf, buflen)
     };
+
+    let inner = InnerOwnership::Global(inner);
 
     Self {
       inner,

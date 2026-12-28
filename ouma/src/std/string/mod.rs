@@ -698,7 +698,8 @@ pub extern "C" fn rs_strxfrm_l(
 const STRERROR_BUF_SIZE: usize = 255;
 
 #[thread_local]
-static STRERROR_BUF: SyncUnsafeCell<[u8; 255]> = SyncUnsafeCell::new([0; 255]);
+static STRERROR_BUF: SyncUnsafeCell<[u8; STRERROR_BUF_SIZE]> =
+  SyncUnsafeCell::new([0; STRERROR_BUF_SIZE]);
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_strerror_l(

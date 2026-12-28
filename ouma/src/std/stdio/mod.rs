@@ -8,9 +8,10 @@ use {
 };
 
 pub mod constants;
-pub mod global;
+//pub mod global;
 pub mod printf;
 pub mod scanf;
+pub mod streams;
 pub mod unlocked;
 
 #[derive(Clone, Copy)]

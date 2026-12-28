@@ -2,7 +2,7 @@ use {
   crate::{
     std::{
       errno,
-      stdio::{FILE, constants, global}
+      stdio::{FILE, constants, streams}
     },
     support::{
       format::{
@@ -89,7 +89,7 @@ pub extern "C" fn rs_vwscanf(
   format: *const wchar_t,
   vlist: VaList
 ) -> c_int {
-  rs_vfwscanf(global::rs_stdin.load(Ordering::SeqCst), format, vlist)
+  rs_vfwscanf(streams::rs_stdin.load(Ordering::SeqCst), format, vlist)
 }
 
 #[unsafe(no_mangle)]

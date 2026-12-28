@@ -1,5 +1,5 @@
 use {
-  super::{FILE, global},
+  super::{FILE, streams},
   crate::{
     std::{errno, stdio::constants, string},
     support::{
@@ -87,7 +87,7 @@ pub extern "C" fn rs_vscanf(
   format: *const c_char,
   vlist: VaList
 ) -> c_int {
-  rs_vfscanf(global::rs_stdin.load(Ordering::SeqCst), format, vlist)
+  rs_vfscanf(streams::rs_stdin.load(Ordering::SeqCst), format, vlist)
 }
 
 #[unsafe(no_mangle)]

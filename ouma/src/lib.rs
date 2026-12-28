@@ -25,9 +25,9 @@
   ascii_char,
   ascii_char_variants,
   f128,
-  core_intrinsics,
   sync_unsafe_cell,
-  iter_order_by
+  iter_order_by,
+  abort_immediate
 )]
 #![cfg_attr(any(target_arch = "x86", target_arch = "x86_64"), feature(x87_f80))]
 

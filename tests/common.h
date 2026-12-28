@@ -1,6 +1,6 @@
 #include <gmock/gmock.h>
 
-typedef struct __OUMA_FILE RS_FILE;
+typedef struct __oumainternal_FILE RS_FILE;
 
 extern "C"
 {

@@ -4,6 +4,7 @@ pub mod mbstate;
 pub mod num;
 pub mod printf;
 pub mod scanf;
+pub mod stdio;
 
 use {
   crate::{

@@ -1420,7 +1420,7 @@ impl FileHandle {
   pub fn puts(
     &mut self,
     s: &CStr
-  ) -> Result<i32, IOError> {
+  ) -> Result<(), IOError> {
     if !self.flags.can_write() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
@@ -1430,16 +1430,14 @@ impl FileHandle {
 
     let bytes = s.to_bytes();
 
-    self
-      .write(bytes.as_ptr(), 1, bytes.len())
-      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))
+    self.write(bytes.as_ptr(), 1, bytes.len()).map(|_| ())
   }
 
   #[inline]
   pub(crate) fn puts_(
     &mut self,
     s: &CStr
-  ) -> Result<i32, IOError> {
+  ) -> Result<(), IOError> {
     const NEWLINE: u8 = b'\n';
 
     if !self.flags.can_write() {
@@ -1451,16 +1449,10 @@ impl FileHandle {
 
     let bytes = s.to_bytes();
 
-    let c1 = self
-      .write(bytes.as_ptr(), 1, bytes.len())
-      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))?;
-    let c2 = self
-      .write(&NEWLINE, 1, 1)
-      .map(|r| i32::try_from(r).unwrap_or(i32::MAX))?;
+    self.write(bytes.as_ptr(), 1, bytes.len()).map(|_| ())?;
+    self.write(&NEWLINE, 1, 1).map(|_| ())?;
 
-    let total = c1.wrapping_add(c2);
-
-    Ok(total)
+    Ok(())
   }
 
   #[inline]

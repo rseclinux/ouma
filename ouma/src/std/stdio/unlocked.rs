@@ -193,7 +193,7 @@ pub extern "C" fn rs_fputs_unlocked(
   }
 
   match stream.puts(s) {
-    | Ok(result) => result,
+    | Ok(()) => 0,
     | Err(e) => {
       if let Some(err) = e.get_errno() {
         errno::set_errno(err);
@@ -298,7 +298,7 @@ pub extern "C" fn rs_puts_unlocked(s: *const c_char) -> c_int {
   let s = unsafe { CStr::from_ptr(s) };
 
   match stream.puts_(s) {
-    | Ok(result) => result,
+    | Ok(()) => 0,
     | Err(e) => {
       if let Some(err) = e.get_errno() {
         errno::set_errno(err);

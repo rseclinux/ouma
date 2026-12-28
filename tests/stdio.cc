@@ -103,17 +103,17 @@ extern "C"
                           rs_cookie_io_functions_t io_funcs);
 #endif
 
-  // int rs_fwide(RS_FILE* stream, int mode);
-  //  wint_t rs_fputwc(wchar_t ch, RS_FILE* stream);
-  //  wint_t rs_fputwc_unlocked(wchar_t, RS_FILE*);
-  //  int rs_fputws(const wchar_t* str, RS_FILE* stream);
-  //  int rs_fputws_unlocked(const wchar_t* str, RS_FILE* stream);
-  // wint_t rs_fgetwc(RS_FILE* stream);
-  // wint_t rs_fgetwc_unlocked(RS_FILE*);
-  // wchar_t* rs_fgetws(wchar_t* str, int count, RS_FILE* stream);
-  // wchar_t* rs_fgetws_unlocked(wchar_t* str, int count, RS_FILE* stream);
-  // wint_t rs_ungetwc(wint_t ch, RS_FILE* stream);
-  // wint_t rs_ungetwc_unlocked(wint_t ch, RS_FILE* stream);
+  int rs_fwide(RS_FILE* stream, int mode);
+  wint_t rs_fgetwc(RS_FILE* stream);
+  wint_t rs_fgetwc_unlocked(RS_FILE*);
+  wchar_t* rs_fgetws(wchar_t* str, int count, RS_FILE* stream);
+  wchar_t* rs_fgetws_unlocked(wchar_t* str, int count, RS_FILE* stream);
+  wint_t rs_fputwc(wchar_t ch, RS_FILE* stream);
+  wint_t rs_fputwc_unlocked(wchar_t, RS_FILE*);
+  int rs_fputws(const wchar_t* str, RS_FILE* stream);
+  int rs_fputws_unlocked(const wchar_t* str, RS_FILE* stream);
+  wint_t rs_ungetwc(wint_t ch, RS_FILE* stream);
+  wint_t rs_ungetwc_unlocked(wint_t ch, RS_FILE* stream);
 #if 0
   wchar_t* rs_fgetwln(RS_FILE* stream, size_t* len);
   ssize_t rs_getwdelim(wchar_t** lineptr,

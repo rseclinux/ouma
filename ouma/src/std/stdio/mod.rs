@@ -336,7 +336,7 @@ pub extern "C" fn rs_fputs(
   stream.unlock();
 
   match result {
-    | Ok(result) => result,
+    | Ok(()) => 0,
     | Err(e) => {
       if let Some(err) = e.get_errno() {
         errno::set_errno(err);
@@ -587,7 +587,7 @@ pub extern "C" fn rs_puts(s: *const c_char) -> c_int {
   stream.unlock();
 
   match result {
-    | Ok(result) => result,
+    | Ok(()) => 0,
     | Err(e) => {
       if let Some(err) = e.get_errno() {
         errno::set_errno(err);

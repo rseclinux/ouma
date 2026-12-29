@@ -1,6 +1,6 @@
 use {
-  super::{Consumer, ScanfArgument, utils::write_unsigned_integer},
-  crate::{support::format::error::FormatError, types::uintmax_t}
+  super::{Consumer, ScanfArgument, utils::write_signed_integer},
+  crate::{support::format::error::FormatError, types::intmax_t}
 };
 
 #[inline]
@@ -14,9 +14,9 @@ pub fn format_read<C: Consumer>(
   }
 
   if !arg.suppress {
-    let read = consumer.get_read() as uintmax_t;
+    let read = consumer.get_read() as intmax_t;
 
-    write_unsigned_integer(read, ptr, arg)
+    write_signed_integer(read, ptr, arg)
   } else {
     Ok(())
   }

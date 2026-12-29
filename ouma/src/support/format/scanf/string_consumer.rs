@@ -2,8 +2,7 @@ use {
   super::{Consumer, SChar},
   crate::{
     std::stdlib,
-    support::{format::error::FormatError, locale},
-    types::mbstate_t
+    support::{format::error::FormatError, locale}
   },
   core::slice
 };
@@ -85,6 +84,11 @@ impl<'a> Consumer for StringConsumer<'a, u32> {
   fn consume_u8(&mut self) -> Result<u8, FormatError> {
     if self.pending < self.pending_len {
       let b = self.multibyte[self.pending];
+
+      if self.pending == 0 {
+        self.consumed += 1;
+      }
+
       self.pending += 1;
       return Ok(b);
     }
@@ -93,22 +97,21 @@ impl<'a> Consumer for StringConsumer<'a, u32> {
       return Err(FormatError::EndOfFile);
     }
 
+    let c32 = self.buffer[self.consumed];
+
+    self.consumed += 1;
+
     let locale = locale::get_thread_locale();
     get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-    let c32 = self.buffer[self.consumed];
-    let ret = (ctype.converter.c32tomb)(&mut self.multibyte, c32);
-    if ret < 0 {
+    let len = (ctype.converter.c32tomb)(&mut self.multibyte, c32);
+    if len < 0 {
       self.pending = 0;
       self.pending_len = 0;
-      self.consumed += 1;
       return Err(FormatError::InvalidSequence);
     }
 
-    let ret = ret as usize;
-
-    self.consumed += 1;
-    self.pending_len = ret.max(1);
+    self.pending_len = len as usize;
     self.pending = 1;
 
     Ok(self.multibyte[0])
@@ -132,33 +135,17 @@ impl<'a> Consumer for StringConsumer<'a, u32> {
     &mut self,
     _ch: u8
   ) -> Result<(), FormatError> {
-    debug_assert!(self.consumed > 0);
-
-    if self.pending > 0 {
-      self.pending -= 1;
-      return Ok(());
-    }
-
-    if self.pending_len == 0 {
+    if self.pending == 0 {
       return Err(FormatError::BadMatch);
     }
 
-    let locale = locale::get_thread_locale();
-    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+    debug_assert!(self.consumed > 0);
 
-    let save = self.pending_len;
-    self.pending_len = 0;
+    self.pending -= 1;
 
-    let mut ps = mbstate_t::new();
-    let mut ch = 0u32;
-    let ret =
-      (ctype.converter.mbtoc32)(&mut ch, &self.multibyte[..save], &mut ps);
-    if ret < 0 {
-      return Err(FormatError::InvalidSequence);
+    if self.pending == 0 {
+      self.consumed -= 1;
     }
-
-    // unget the ch
-    self.consumed -= 1;
 
     Ok(())
   }

@@ -189,7 +189,11 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
   fn consume_u8(&mut self) -> Result<u8, FormatError> {
     if self.pending < self.pending_len {
       let b = self.multibyte[self.pending];
-      self.consumed += 1;
+
+      if self.pending == 0 {
+        self.consumed += 1;
+      }
+
       self.pending += 1;
       return Ok(b);
     }
@@ -200,21 +204,19 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
       | Err(_) => return Err(FormatError::Io)
     };
 
+    self.consumed += 1;
+
     let locale = locale::get_thread_locale();
     get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-    let ret = (ctype.converter.c32tomb)(&mut self.multibyte, ch);
-    if ret < 0 {
+    let len = (ctype.converter.c32tomb)(&mut self.multibyte, ch);
+    if len < 0 {
       self.pending = 0;
       self.pending_len = 0;
-      self.consumed += 1;
       return Err(FormatError::InvalidSequence);
     }
 
-    let ret = ret as usize;
-
-    self.consumed += 1;
-    self.pending_len = ret.max(1);
+    self.pending_len = len as usize;
     self.pending = 1;
 
     Ok(self.multibyte[0])
@@ -228,8 +230,12 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
     debug_assert!(self.consumed > 0);
 
     if self.pending > 0 {
-      self.consumed -= 1;
       self.pending -= 1;
+
+      if self.pending == 0 {
+        self.consumed -= 1;
+      }
+
       return Ok(());
     }
 

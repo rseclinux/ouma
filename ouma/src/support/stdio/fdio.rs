@@ -16,6 +16,7 @@ unsafe extern "C" {
   fn size_from_fd(fd: i32) -> i64;
   fn get_host_errno() -> i32;
   fn get_oflags_from_string(s: *const c_char) -> i32;
+  fn get_fd_flags(fd: i32) -> i32;
 
   fn open(
     path: *const c_char,
@@ -124,14 +125,21 @@ extern "C" fn rs_fopen(
   };
 
   let oflags = unsafe { get_oflags_from_string(mode) };
-  if oflags == 0 {
+  if oflags < 0 {
     errno::set_errno(errno::EINVAL);
     return ptr::null_mut();
   }
 
   let fd = unsafe { open(path, oflags, 0o666) };
   if fd < 0 {
+    errno::set_errno(unsafe { get_host_errno() });
     return ptr::null_mut();
+  }
+
+  if flags.is_append() && !flags.can_read() {
+    unsafe {
+      lseek(fd, 0, stdio::constants::SEEK_END);
+    }
   }
 
   let Ok(boxed) = Box::try_new(FDIO(fd)) else {

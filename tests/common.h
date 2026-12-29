@@ -20,3 +20,16 @@ extern "C"
 
 #define rs_errno (*rs___errno_location())
 #define nitems(a) (sizeof(a) / sizeof(a[0]))
+
+#define ASSERT_ERRNO_SUCCESS()                                                 \
+  do {                                                                         \
+    ASSERT_EQ(rs_errno, 0);                                                    \
+  } while (0)
+#define ASSERT_ERRNO_EQ(e)                                                     \
+  do {                                                                         \
+    ASSERT_EQ(rs_errno, e);                                                    \
+  } while (0)
+#define ASSERT_ERRNO_NE(e)                                                     \
+  do {                                                                         \
+    ASSERT_NE(rs_errno, e);                                                    \
+  } while (0)

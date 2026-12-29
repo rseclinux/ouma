@@ -34,12 +34,12 @@ get_oflags_from_string(const char* s)
       oflags = O_WRONLY | O_CREAT | O_APPEND;
       break;
     default:
-      return 0;
+      return -1;
   }
   if (*s == 'b')
     ++s;
   if (*s == '+') {
-    oflags |= O_RDWR;
+    oflags = (oflags & ~O_ACCMODE) | O_RDWR;
     ++s;
   }
   if (*s == 'b')
@@ -53,6 +53,12 @@ get_oflags_from_string(const char* s)
     ++s;
   }
   if (*s != '\0')
-    return 0;
+    return -1;
   return oflags;
+}
+
+extern "C" int
+get_fd_flags(int fd)
+{
+  return fcntl(fd, F_GETFL);
 }

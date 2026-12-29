@@ -701,9 +701,13 @@ impl FileHandle {
 
       self.buf = Buffer::Borrowed(ptr::dangling_mut(), 0);
     } else {
-      if size == 0 {
+      let size = if buf.is_null() && size == 0 {
+        stdio::constants::BUFSIZ
+      } else if size == 0 {
         return Err(errno::EINVAL);
-      }
+      } else {
+        size
+      };
 
       if buf.is_null() {
         if let Buffer::Owned(p, _) = &self.buf {

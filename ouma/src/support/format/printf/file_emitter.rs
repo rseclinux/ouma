@@ -23,20 +23,14 @@ impl<'a, T: PChar> FileEmitter<'a, T> {
   fn get_written(&self) -> usize {
     self.written
   }
+}
+
+impl<'a> Emitter for FileEmitter<'a, u8> {
+  type FormatChar = u8;
 
   #[inline]
-  fn emit_u8_slice(
-    &mut self,
-    s: &[u8]
-  ) -> Result<(), FormatError> {
-    match self.file.write(s.as_ptr(), 1, s.len()) {
-      | Ok(w) => {
-        self.written += w;
-        Ok(())
-      },
-      | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-      | Err(_) => return Err(FormatError::Io)
-    }
+  fn get_written(&self) -> usize {
+    self.get_written()
   }
 
   #[inline]
@@ -56,6 +50,22 @@ impl<'a, T: PChar> FileEmitter<'a, T> {
   }
 
   #[inline]
+  fn emit_u8_slice(
+    &mut self,
+    s: &[u8]
+  ) -> Result<(), FormatError> {
+    for i in s.iter().copied() {
+      let ch = i;
+      match self.file.putc(ch) {
+        | Ok(_) => self.written += 1,
+        | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
+        | Err(_) => return Err(FormatError::Io)
+      };
+    }
+    Ok(())
+  }
+
+  #[inline]
   fn emit_u32_slice(
     &mut self,
     s: &[u32]
@@ -65,65 +75,23 @@ impl<'a, T: PChar> FileEmitter<'a, T> {
 
     for i in s.iter().copied() {
       let ch = i;
-
       let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
-      let len = (ctype.converter.c32tomb)(&mut buffer, ch);
-      if len < 0 {
-        self.file.set_err();
+      let ret = (ctype.converter.c32tomb)(&mut buffer, ch);
+      if ret < 0 {
         return Err(FormatError::InvalidSequence);
       }
 
-      let len = len as usize;
-      let p = buffer[..len].as_ptr();
+      if let Err(e) = self.file.putwc(ch) {
+        match e {
+          | IOError::EndOfFile => return Err(FormatError::EndOfFile),
+          | _ => return Err(FormatError::Io)
+        };
+      }
 
-      match self.file.write(p, 1, len) {
-        | Ok(w) => {
-          self.written += w;
-        },
-        | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-        | Err(_) => return Err(FormatError::Io)
-      };
+      self.written += ret as usize;
     }
 
     Ok(())
-  }
-
-  #[inline]
-  fn get_unicode_char_len(c: char) -> usize {
-    c.len_utf8()
-  }
-}
-
-impl<'a> Emitter for FileEmitter<'a, u8> {
-  type FormatChar = u8;
-
-  #[inline]
-  fn get_written(&self) -> usize {
-    self.get_written()
-  }
-
-  #[inline]
-  fn emit_ascii_slice(
-    &mut self,
-    s: &[core::ascii::Char]
-  ) -> Result<(), FormatError> {
-    self.emit_ascii_slice(s)
-  }
-
-  #[inline]
-  fn emit_u8_slice(
-    &mut self,
-    s: &[u8]
-  ) -> Result<(), FormatError> {
-    self.emit_u8_slice(s)
-  }
-
-  #[inline]
-  fn emit_u32_slice(
-    &mut self,
-    s: &[u32]
-  ) -> Result<(), FormatError> {
-    self.emit_u32_slice(s)
   }
 
   #[inline]
@@ -136,7 +104,7 @@ impl<'a> Emitter for FileEmitter<'a, u8> {
 
   #[inline]
   fn get_unicode_char_len(c: char) -> usize {
-    FileEmitter::<Self::FormatChar>::get_unicode_char_len(c)
+    c.len_utf8()
   }
 }
 
@@ -151,9 +119,17 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
   #[inline]
   fn emit_ascii_slice(
     &mut self,
-    s: &[core::ascii::Char]
+    s: &[Char]
   ) -> Result<(), FormatError> {
-    self.emit_ascii_slice(s)
+    for i in s.iter().copied() {
+      let ch = i;
+      match self.file.putwc(ch.into()) {
+        | Ok(_) => self.written += 1,
+        | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
+        | Err(_) => return Err(FormatError::Io)
+      };
+    }
+    Ok(())
   }
 
   #[inline]
@@ -161,7 +137,24 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
     &mut self,
     s: &[u8]
   ) -> Result<(), FormatError> {
-    self.emit_u8_slice(s)
+    let Ok(encoded) = str::from_utf8(s) else {
+      return Err(FormatError::InvalidSequence);
+    };
+
+    for i in encoded.chars() {
+      let ch = i as u32;
+
+      if let Err(e) = self.file.putwc(ch) {
+        match e {
+          | IOError::EndOfFile => return Err(FormatError::EndOfFile),
+          | _ => return Err(FormatError::Io)
+        };
+      }
+
+      self.written += 1;
+    }
+
+    Ok(())
   }
 
   #[inline]
@@ -169,7 +162,15 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
     &mut self,
     s: &[u32]
   ) -> Result<(), FormatError> {
-    self.emit_u32_slice(s)
+    for i in s.iter().copied() {
+      let ch = i;
+      match self.file.putwc(ch) {
+        | Ok(_) => self.written += 1,
+        | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
+        | Err(_) => return Err(FormatError::Io)
+      };
+    }
+    Ok(())
   }
 
   #[inline]
@@ -181,7 +182,7 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
   }
 
   #[inline]
-  fn get_unicode_char_len(c: char) -> usize {
-    FileEmitter::<Self::FormatChar>::get_unicode_char_len(c)
+  fn get_unicode_char_len(_: char) -> usize {
+    1
   }
 }

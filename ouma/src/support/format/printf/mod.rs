@@ -328,6 +328,9 @@ pub fn inner_printf<'a, E: Emitter>(
         | 'm' => {
           error_format::format_error(emitter, &arg, messages, ctype, numeric)?;
         },
+        | 'n' => {
+          return Err(FormatError::InvalidArg);
+        },
         | _ => {
           if let Some(c) = format.get(index).copied() {
             emitter.emit_format_char(c)?;

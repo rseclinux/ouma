@@ -1,8 +1,8 @@
 use {
   super::{Consumer, SChar},
   crate::{
-    std::stdio::FILE,
-    support::{format::error::FormatError, stdio::IOError}
+    std::{stdio::FILE, stdlib},
+    support::{format::error::FormatError, locale, stdio::IOError}
   },
   core::marker::PhantomData
 };
@@ -10,13 +10,14 @@ use {
 pub(crate) struct FileConsumer<'a, T> {
   file: &'a mut FILE,
   converted: usize,
+  consumed: usize,
   _phantom: PhantomData<T>
 }
 
 impl<'a, T: SChar> FileConsumer<'a, T> {
   #[inline]
   pub const fn new(file: &'a mut FILE) -> Self {
-    Self { file, converted: 0, _phantom: PhantomData }
+    Self { file, converted: 0, consumed: 0, _phantom: PhantomData }
   }
 
   #[inline]
@@ -31,13 +32,16 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
 
   #[inline]
   pub fn get_read(&self) -> usize {
-    self.file.bufpos()
+    self.consumed
   }
 
   #[inline]
   fn consume_u8(&mut self) -> Result<u8, FormatError> {
     match self.file.getc() {
-      | Ok(ch) => Ok(ch),
+      | Ok(ch) => {
+        self.consumed += 1;
+        Ok(ch)
+      },
       | Err(IOError::EndOfFile) => Err(FormatError::EndOfFile),
       | Err(_) => Err(FormatError::Io)
     }
@@ -48,7 +52,7 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
     &mut self,
     ch: u8
   ) -> Result<(), FormatError> {
-    debug_assert!(self.get_read() > 0);
+    debug_assert!(self.consumed > 0);
     debug_assert!(self.file.error() == 0 && self.file.eof() == 0);
 
     let ch = ch as i32;
@@ -60,16 +64,35 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
       };
     };
 
+    self.consumed -= 1;
+
     Ok(())
   }
 
   #[inline]
   fn consume_u32(&mut self) -> Result<u32, FormatError> {
-    match self.file.getwc() {
-      | Ok(ch) => Ok(ch),
-      | Err(IOError::EndOfFile) => Err(FormatError::EndOfFile),
-      | Err(_) => Err(FormatError::Io)
+    let ch = match self.file.getwc() {
+      | Ok(ch) => ch,
+      | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
+      | Err(_) => return Err(FormatError::Io)
+    };
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    if unsafe { char::from_u32_unchecked(ch).is_whitespace() } {
+      return Ok(ch);
     }
+
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+    let result = (ctype.converter.c32tomb)(&mut buffer, ch);
+    if result < 0 {
+      return Err(FormatError::InvalidSequence);
+    }
+
+    self.consumed += result as usize;
+
+    Ok(ch)
   }
 
   #[inline]
@@ -77,7 +100,7 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
     &mut self,
     ch: u32
   ) -> Result<(), FormatError> {
-    debug_assert!(self.get_read() > 0);
+    debug_assert!(self.consumed > 0);
     debug_assert!(self.file.error() == 0 && self.file.eof() == 0);
 
     if let Err(e) = self.file.ungetwc(ch) {
@@ -86,6 +109,21 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
         | _ => return Err(FormatError::Io)
       };
     };
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+    let result = (ctype.converter.c32tomb)(&mut buffer, ch);
+    if result < 0 {
+      return Err(FormatError::InvalidSequence);
+    }
+
+    let result = result as usize;
+
+    debug_assert!(self.consumed.checked_sub(result).is_some());
+
+    self.consumed -= result;
 
     Ok(())
   }

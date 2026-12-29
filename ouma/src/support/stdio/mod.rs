@@ -478,11 +478,6 @@ impl FileHandle {
   }
 
   #[inline]
-  pub(crate) fn bufpos(&self) -> usize {
-    self.bufpos
-  }
-
-  #[inline]
   pub(crate) fn is_pipe(&self) -> bool {
     self.inner.is_pipe()
   }

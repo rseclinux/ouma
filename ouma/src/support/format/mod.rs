@@ -21,7 +21,7 @@ fn get_number<T: Into<CharToAscii> + Copy>(
     (ctype.casemap.isdigit)(c as u32)
   {
     *index += 1;
-    value = value * 10 + (c as u8 & 0x0f) as usize;
+    value = value.wrapping_mul(10).wrapping_add((c as u8 & 0x0f) as usize);
   }
   value
 }

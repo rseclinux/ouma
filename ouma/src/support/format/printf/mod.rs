@@ -1,22 +1,15 @@
 use {
   super::{error::FormatError, length::LengthModifier},
   crate::support::{
-    float::f128::F128,
     format::length,
     locale,
-    traits::{
-      char::{CharToAscii, get_ascii_char, get_ascii_char_with_index},
-      float::Float
-    }
+    traits::char::{CharToAscii, get_ascii_char, get_ascii_char_with_index}
   },
   core::{ascii, ffi::VaList},
   num_traits::ConstZero,
   numbered_args::{NUMBERED_ARG_MAX, NumArgType},
   values::ArgumentValues
 };
-
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-use crate::support::float::intel_extended::F80;
 
 pub mod char_format;
 pub mod error_format;
@@ -29,32 +22,6 @@ pub mod strfrom;
 pub mod string_emitter;
 pub mod string_format;
 pub mod values;
-
-pub trait CastToDouble: Float {
-  fn cast_to_double(self) -> f64;
-}
-
-impl CastToDouble for f64 {
-  #[inline]
-  fn cast_to_double(self) -> f64 {
-    self
-  }
-}
-
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-impl CastToDouble for F80 {
-  #[inline]
-  fn cast_to_double(self) -> f64 {
-    self.as_f64()
-  }
-}
-
-impl CastToDouble for F128 {
-  #[inline]
-  fn cast_to_double(self) -> f64 {
-    self.as_f64()
-  }
-}
 
 pub trait Emitter {
   type FormatChar: Copy + Into<CharToAscii> + num_traits::ConstZero;

@@ -129,7 +129,7 @@ where
     } else {
       let mut j = index;
 
-      while j > skip && needle[j - 1] == haystack[j - 1] {
+      while j > skip && needle.get(j - 1) == haystack.get(j - 1) {
         j -= 1;
       }
 
@@ -137,14 +137,14 @@ where
         return Some(haystack);
       }
 
-      if cmp.is_equal(needle, &needle[period..]) {
-        haystack = &haystack[period..];
+      if cmp.is_equal(needle, &needle.get(period..)?) {
+        haystack = &haystack.get(period..)?;
         skip = needle.len() - period;
       } else {
         if index > needle.len() - index {
-          haystack = &haystack[index + 1..];
+          haystack = &haystack.get(index + 1..)?;
         } else {
-          haystack = &haystack[needle.len() + index + 1..];
+          haystack = &haystack.get(needle.len() + index + 1..)?;
         }
       }
     }

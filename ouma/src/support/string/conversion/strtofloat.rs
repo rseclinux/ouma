@@ -792,7 +792,7 @@ pub fn strtofloat<
       } else {
         Rounding::Upward
       }
-    },
+    }
   };
 
   // Handle infinity

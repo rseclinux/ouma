@@ -132,6 +132,11 @@ fn format_narrow_string<C: Consumer>(
         encoded_char.encode_utf8(&mut buffer);
         let len = encoded_char.len_utf8();
 
+        if k + len > width {
+          consumer.vomit_u32(encoded_char.into())?;
+          break;
+        }
+
         let out = unsafe { slice::from_raw_parts_mut(outptr, k + len) };
         for i in 0..len {
           out[k] = buffer[i];
@@ -143,6 +148,11 @@ fn format_narrow_string<C: Consumer>(
           (ctype.converter.c32tomb)(&mut buffer, encoded_char.into());
         if conv_result >= 0 {
           let conv_len = conv_result as usize;
+
+          if k + conv_len > width {
+            consumer.vomit_u32(encoded_char.into())?;
+            break;
+          }
 
           let out = unsafe { slice::from_raw_parts_mut(outptr, k + conv_len) };
           for i in 0..conv_len {

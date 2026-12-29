@@ -102,6 +102,14 @@ impl<'a> TzState<'a> {
           }
         };
       }
+    } else {
+      self.std = Cow::Borrowed(c"UTC");
+      self.dst = Cow::Borrowed(c"UTC");
+
+      self.daylight = 0;
+      self.timezone = 0;
+
+      self.tz = TimeZoneRef::utc();
     }
 
     self.sync_to_global();

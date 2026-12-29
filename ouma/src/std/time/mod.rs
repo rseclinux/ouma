@@ -349,16 +349,17 @@ pub extern "C" fn rs_asctime_r(
     return ptr::null_mut();
   };
 
+  let Some(wday) = WDAY_NAME.get(tm.tm_wday as usize).copied() else {
+    return ptr::null_mut();
+  };
+  let Some(mon) = MON_NAME.get(tm.tm_mon as usize).copied() else {
+    return ptr::null_mut();
+  };
+
   if write!(
     &mut writer,
     "{:.3} {:.3}{:3} {:02}:{:02}:{:02} {}\n\0",
-    WDAY_NAME[tm.tm_wday as usize],
-    MON_NAME[tm.tm_mon as usize],
-    tm.tm_mday,
-    tm.tm_hour,
-    tm.tm_min,
-    tm.tm_sec,
-    y
+    wday, mon, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, y
   )
   .is_err()
   {

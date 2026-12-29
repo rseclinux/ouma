@@ -41,6 +41,8 @@ impl<'a, T: PChar> BufferedEmitter<'a, T> {
   ) -> Result<(), FormatError> {
     if self.written + 1 < self.buffer.len() {
       self.buffer[self.written] = ch;
+    } else if mem::size_of::<T>() == mem::size_of::<u32>() {
+      return Err(FormatError::Overflow);
     }
     self.written += 1;
     Ok(())

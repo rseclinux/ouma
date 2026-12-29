@@ -149,6 +149,12 @@ impl HPD {
     let mut digits = [0u8; MAX_NUM_DIGITS];
     let mut trunc = false;
 
+    if let Some(ch) = get_ascii_char_with_index(src, current) &&
+      (ch == '+' || ch == '-')
+    {
+      current += 1;
+    }
+
     while current < src.len() &&
       ((ctype.casemap.isdigit)(get_ascii_char(src[current]).into()) ||
         MatchChar::char_matches(decimal_point, src, current))

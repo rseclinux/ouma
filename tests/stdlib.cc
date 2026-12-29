@@ -2055,6 +2055,8 @@ TEST(strfroml, fixed)
   check_l("%.15f", 1.0L / 3.0L);
   check_l("%f", LDBL_MAX);
   check_l("%f", LDBL_MIN);
+
+  check_l("%.20e", 3.14159265358979323846L);
 }
 
 TEST(strfroml, scientific)

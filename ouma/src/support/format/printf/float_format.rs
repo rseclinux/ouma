@@ -3,11 +3,7 @@ use {
   crate::{
     support::{
       float::rounding_mode::{Rounding, get_rounding},
-      format::{
-        error::FormatError,
-        grouping::NumericGrouping,
-        printf::CastToDouble
-      },
+      format::{error::FormatError, grouping::NumericGrouping},
       locale::{ctype::CtypeObject, numeric::NumericObject},
       string::conversion::{
         ftoa::{self, DragonFloat},
@@ -139,8 +135,10 @@ where
 
   let result = if conv == FloatConv::Fixed {
     ftoa::format_dragon4(value, needed_digits, get_rounding())
+      .ok_or(FormatError::Overflow)?
   } else {
     ftoa::format_dragon4_exp(value, needed_digits, get_rounding())
+      .ok_or(FormatError::Overflow)?
   };
 
   let mut digits = result.digits;
@@ -373,8 +371,10 @@ pub fn format_float_ryu<E: Emitter>(
 
   let result = if conv == FloatConv::Fixed {
     ryu::format_ryu(value, needed_digits, get_rounding())
+      .ok_or(FormatError::Overflow)?
   } else {
     ryu::format_ryu_exp(value, needed_digits, get_rounding())
+      .ok_or(FormatError::Overflow)?
   };
 
   let mut digits = result.digits;
@@ -801,16 +801,9 @@ pub fn format_float_decimal<E: Emitter>(
       if !v.is_finite() {
         format_non_finite(emitter, v, arg, ctype)
       } else {
-        let e = v.get_explicit_exponent();
-        let use_ryu = (f64::MIN_EXP - 1..=f64::MAX_EXP - 1).contains(&e);
-        if use_ryu {
-          let f = v.cast_to_double();
-          format_float_ryu(emitter, f, conv, arg, ctype, numeric)
-        } else {
-          format_float_dragon(emitter, v, conv, arg, ctype, numeric)
-        }
+        format_float_dragon(emitter, v, conv, arg, ctype, numeric)
       }
-    },
+    }
   }
 }
 
@@ -836,6 +829,6 @@ pub fn format_float_hexadecimal<E: Emitter>(
       } else {
         format_float_hexadecimal_typed(emitter, v, arg, ctype, numeric)
       }
-    },
+    }
   }
 }

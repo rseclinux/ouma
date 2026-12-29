@@ -103,7 +103,8 @@ impl MBState {
   pub fn is_initial(&self) -> bool {
     self.ch == 0 &&
       self.bytesleft == 0 &&
-      (self.u16_surrogate < 0xd800 || self.u16_surrogate > 0xdfff)
+      (self.u16_surrogate < 0xd800 || self.u16_surrogate > 0xdfff) &&
+      self.u8_position == 0
   }
 
   #[inline]

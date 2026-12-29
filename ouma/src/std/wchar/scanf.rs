@@ -2,7 +2,7 @@ use {
   crate::{
     std::{
       errno,
-      stdio::{FILE, constants, streams}
+      stdio::{self, FILE, constants, streams}
     },
     support::{
       format::{
@@ -49,14 +49,14 @@ pub extern "C" fn rs_vfwscanf(
   mut vlist: VaList
 ) -> c_int {
   if format.is_null() {
-    return 0;
+    return stdio::constants::EOF;
   }
 
   let stream = match unsafe { FILE::from_raw(stream) } {
     | Ok(s) => s,
     | Err(e) => {
       errno::set_errno(e);
-      return 0;
+      return stdio::constants::EOF;
     }
   };
 
@@ -71,7 +71,7 @@ pub extern "C" fn rs_vfwscanf(
     stream.set_err();
     stream.unlock();
     errno::set_errno(errno::EILSEQ);
-    return 0;
+    return stdio::constants::EOF;
   }
 
   if stream.is_unoriented() {
@@ -110,7 +110,7 @@ pub extern "C" fn rs_vswscanf(
   mut vlist: VaList
 ) -> c_int {
   if buffer.is_null() || format.is_null() {
-    return 0;
+    return stdio::constants::EOF;
   }
 
   let locale = locale::get_thread_locale();

@@ -4,7 +4,7 @@ use {
     std::{stdio::FILE, stdlib},
     support::{format::error::FormatError, locale, stdio::IOError}
   },
-  core::marker::PhantomData
+  core::{marker::PhantomData, mem}
 };
 
 pub(crate) struct FileConsumer<'a, T> {
@@ -77,20 +77,24 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
       | Err(_) => return Err(FormatError::Io)
     };
 
-    let locale = locale::get_thread_locale();
-    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+    if mem::size_of::<T>() == mem::size_of::<u8>() {
+      let locale = locale::get_thread_locale();
+      get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-    if unsafe { char::from_u32_unchecked(ch).is_whitespace() } {
-      return Ok(ch);
+      let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+      let result = (ctype.converter.c32tomb)(&mut buffer, ch);
+      if result < 0 &&
+        !char::from_u32(ch)
+          .and_then(|c| Some(c.is_whitespace()))
+          .unwrap_or(false)
+      {
+        return Err(FormatError::InvalidSequence);
+      }
+
+      self.consumed += result as usize;
+    } else {
+      self.consumed += 1;
     }
-
-    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
-    let result = (ctype.converter.c32tomb)(&mut buffer, ch);
-    if result < 0 {
-      return Err(FormatError::InvalidSequence);
-    }
-
-    self.consumed += result as usize;
 
     Ok(ch)
   }
@@ -110,20 +114,24 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
       };
     };
 
-    let locale = locale::get_thread_locale();
-    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+    if mem::size_of::<T>() == mem::size_of::<u8>() {
+      let locale = locale::get_thread_locale();
+      get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
-    let result = (ctype.converter.c32tomb)(&mut buffer, ch);
-    if result < 0 {
-      return Err(FormatError::InvalidSequence);
+      let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+      let result = (ctype.converter.c32tomb)(&mut buffer, ch);
+      if result < 0 {
+        return Err(FormatError::InvalidSequence);
+      }
+
+      let result = result as usize;
+
+      debug_assert!(self.consumed.checked_sub(result).is_some());
+
+      self.consumed -= result;
+    } else {
+      self.consumed -= 1;
     }
-
-    let result = result as usize;
-
-    debug_assert!(self.consumed.checked_sub(result).is_some());
-
-    self.consumed -= result;
 
     Ok(())
   }

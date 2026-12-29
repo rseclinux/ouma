@@ -1,6 +1,6 @@
 use {
   crate::{
-    std::{stdio, stdlib, string, uchar},
+    std::{stdio, stdlib, uchar},
     support::{locale, sync::SpinLock},
     types::{
       MBState,
@@ -10,7 +10,6 @@ use {
       char32_t,
       mbstate_t,
       size_t,
-      ssize_t,
       wchar_t,
       wint_t
     }
@@ -100,8 +99,7 @@ pub extern "C" fn rs_mbsrtowcs(
   nms: size_t,
   ps: *mut mbstate_t
 ) -> size_t {
-  let slen = unsafe { string::rs_strlen(*src) + 1 };
-  rs_mbsnrtowcs(dst, src, slen, nms, ps)
+  rs_mbsnrtowcs(dst, src, size_t::MAX, nms, ps)
 }
 
 #[unsafe(no_mangle)]
@@ -123,42 +121,42 @@ pub extern "C" fn rs_mbsnrtowcs(
     locale::get_real_locale(locale::get_thread_locale_ptr());
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-  let s = unsafe { slice::from_raw_parts(*src as *const u8, nmc) };
+  let src_ptr = unsafe { *src as *const u8 };
   let (mut s_converted, mut d_converted) = (0usize, 0usize);
 
   while s_converted < nmc && (dst.is_null() || d_converted < nms) {
-    let (result, c32) = if dst.is_null() {
-      let mut c32: char32_t = 0;
-      let l =
-        (ctype.converter.mbtoc32)(&mut c32, &s[s_converted..nmc], &mut ps);
-      (l, c32)
-    } else {
-      let d = unsafe { slice::from_raw_parts_mut(dst as *mut u32, nms) };
-      let l = (ctype.converter.mbtoc32)(
-        &mut d[d_converted],
-        &s[s_converted..nmc],
-        &mut ps
-      );
-      (l, d[d_converted])
+    let rem_bytes = nmc - s_converted;
+    let in_slice = unsafe {
+      slice::from_raw_parts(
+        src_ptr.add(s_converted),
+        rem_bytes.min(stdlib::constants::MB_LEN_MAX)
+      )
     };
+
+    let mut c32: char32_t = 0;
+    let result = (ctype.converter.mbtoc32)(&mut c32, in_slice, &mut ps);
 
     if result == -1 {
       if !dst.is_null() {
-        unsafe { *src = s[s_converted..].as_ptr().cast() };
+        unsafe { *src = src_ptr.add(s_converted).cast() };
       }
       return -1isize as usize;
     }
 
     if result == -2 {
       if !dst.is_null() {
-        unsafe { *src = s[nmc..].as_ptr().cast() };
+        unsafe { *src = src_ptr.add(nmc).cast() };
       }
-      break;
+      return d_converted;
     }
 
-    if c32 == '\0' as char32_t {
+    if !dst.is_null() {
+      unsafe { *dst.add(d_converted) = c32 as wchar_t };
+    }
+
+    if result == 0 || c32 == 0 {
       if !dst.is_null() {
-        unsafe { *src = ptr::null_mut() };
+        unsafe { *src = ptr::null() };
       }
       return d_converted;
     }
@@ -168,7 +166,7 @@ pub extern "C" fn rs_mbsnrtowcs(
   }
 
   if !dst.is_null() {
-    unsafe { *src = s[s_converted..].as_ptr().cast() };
+    unsafe { *src = src_ptr.add(s_converted).cast() };
   }
 
   d_converted
@@ -190,8 +188,7 @@ pub extern "C" fn rs_wcsrtombs(
   nms: size_t,
   ps: *mut mbstate_t
 ) -> size_t {
-  let slen = unsafe { super::rs_wcslen(*src) + 1 };
-  rs_wcsnrtombs(dst, src, slen, nms, ps)
+  rs_wcsnrtombs(dst, src, size_t::MAX, nms, ps)
 }
 
 #[unsafe(no_mangle)]
@@ -200,67 +197,58 @@ pub extern "C" fn rs_wcsnrtombs(
   src: *mut *const wchar_t,
   nmc: size_t,
   nms: size_t,
-  ps: *mut mbstate_t
+  _: *mut mbstate_t
 ) -> size_t {
-  static GLOBAL: SpinLock<MBState> = SpinLock::new(MBState::new());
-  let mut ps = if !ps.is_null() {
-    MBStateLock::Borrowed(unsafe { &mut *ps })
-  } else {
-    MBStateLock::Owned(GLOBAL.lock())
-  };
-
   let locale: &locale::Locale =
     locale::get_real_locale(locale::get_thread_locale_ptr());
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-  let s = unsafe { slice::from_raw_parts(*src as *const u32, nmc) };
+  let src_ptr = unsafe { *src };
   let (mut s_converted, mut d_converted) = (0usize, 0usize);
-  let mut result: ssize_t;
 
   while s_converted != nmc && (dst.is_null() || d_converted < nms) {
-    let c32: char32_t = s[s_converted];
+    let c32: char32_t = unsafe { *src_ptr.add(s_converted) as char32_t };
     let rem = nms.wrapping_sub(d_converted);
 
-    result = if dst.is_null() {
-      let mut buf: [u8; stdlib::constants::MB_LEN_MAX] =
-        [0; stdlib::constants::MB_LEN_MAX];
-
+    let result = if dst.is_null() {
+      let mut buf = [0u8; stdlib::constants::MB_LEN_MAX];
       (ctype.converter.c32tomb)(buf.as_mut_slice(), c32)
+    } else if rem >= ctype.converter.mb_cur_max {
+      let out = unsafe {
+        slice::from_raw_parts_mut(
+          dst.add(d_converted) as *mut u8,
+          rem.min(stdlib::constants::MB_LEN_MAX)
+        )
+      };
+      (ctype.converter.c32tomb)(out, c32)
     } else {
-      let d = unsafe { slice::from_raw_parts_mut(dst as *mut u8, nms) };
-
-      if rem > ctype.converter.mb_cur_max {
-        (ctype.converter.c32tomb)(&mut d[d_converted..], c32)
-      } else {
-        let mut buf: [u8; stdlib::constants::MB_LEN_MAX] =
-          [0; stdlib::constants::MB_LEN_MAX];
-
-        let l = (ctype.converter.c32tomb)(buf.as_mut_slice(), c32);
-        if l > 0 && l as usize > rem {
-          ps.reset();
-          break;
-        }
-        if l >= 0 {
-          let b = (l as usize) + d_converted;
-          d[d_converted..b].copy_from_slice(&buf[..l as usize]);
-        }
-
-        l
+      let mut buf = [0u8; stdlib::constants::MB_LEN_MAX];
+      let l = (ctype.converter.c32tomb)(buf.as_mut_slice(), c32);
+      if l > 0 && (l as usize) > rem {
+        break;
       }
+      if l >= 0 {
+        unsafe {
+          ptr::copy_nonoverlapping(
+            buf.as_ptr(),
+            dst.add(d_converted) as *mut u8,
+            l as usize
+          );
+        }
+      }
+      l
     };
 
     if result < 0 {
       if !dst.is_null() {
-        unsafe { *src = s[s_converted..].as_ptr().cast() };
+        unsafe { *src = src_ptr.add(s_converted) };
       }
       return -1isize as size_t;
     }
 
-    if c32 == '\0' as u32 {
+    if c32 == 0 {
       if !dst.is_null() {
-        unsafe {
-          *src = ptr::null();
-        };
+        unsafe { *src = ptr::null() };
       }
       return d_converted;
     }
@@ -270,7 +258,7 @@ pub extern "C" fn rs_wcsnrtombs(
   }
 
   if !dst.is_null() {
-    unsafe { *src = s[s_converted..].as_ptr().cast() };
+    unsafe { *src = src_ptr.add(s_converted) };
   }
 
   d_converted

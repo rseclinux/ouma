@@ -10,11 +10,10 @@ use {
       char16_t,
       char32_t,
       mbstate_t,
-      size_t,
-      ssize_t
+      size_t
     }
   },
-  core::{slice, str}
+  core::{ptr, slice, str}
 };
 
 #[unsafe(no_mangle)]
@@ -164,7 +163,7 @@ pub extern "C" fn rs_c16rtomb(
             ps.u16_surrogate = e.unpaired_surrogate();
             return 0;
           }
-        },
+        }
       }
     }
   }
@@ -222,20 +221,21 @@ pub extern "C" fn rs_mbrtoc8(
     locale::get_real_locale(locale::get_thread_locale_ptr());
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-  let rc8 = pc8;
-  let mut c8: char8_t = 0;
-  let (pc8, buffer): (&mut char8_t, &[u8]) = if s.is_null() {
-    (&mut c8, &[0u8])
-  } else if pc8.is_null() {
-    unsafe { (&mut c8, core::slice::from_raw_parts(s as *const u8, n)) }
+  let (c8, buffer): (*mut char8_t, &[u8]) = if s.is_null() {
+    ps.u8_buffer = [0; 4];
+    ps.u8_position = 0;
+
+    (ptr::null_mut(), &[0u8])
+  } else if n == 0 {
+    (pc8, &[])
   } else {
-    unsafe { (&mut *pc8, core::slice::from_raw_parts(s as *const u8, n)) }
+    unsafe { (pc8, core::slice::from_raw_parts(s as *const u8, n)) }
   };
 
   if ps.u8_position != 0 {
     let idx = ps.u8_position;
-    if !rc8.is_null() {
-      *pc8 = ps.u8_buffer[idx];
+    if !c8.is_null() {
+      unsafe { *c8 = ps.u8_buffer[idx] };
     }
     ps.u8_buffer[idx] = 0;
     ps.u8_position -= 1;
@@ -243,17 +243,13 @@ pub extern "C" fn rs_mbrtoc8(
   }
 
   let mut c32: char32_t = 0;
-  let l: ssize_t = (ctype.converter.mbtoc32)(&mut c32, buffer, &mut ps);
+  let l = (ctype.converter.mbtoc32)(&mut c32, buffer, &mut ps);
   if l >= 0 {
-    match l {
-      | 0 => {
-        if !rc8.is_null() {
-          *pc8 = 0;
-        }
-        return 0;
-      },
-      | -1 | -2 => return l as size_t,
-      | _ => {}
+    if l == 0 {
+      if !c8.is_null() {
+        unsafe { *c8 = 0 };
+      }
+      return 0;
     }
 
     let decoded = match char::from_u32(c32) {
@@ -275,11 +271,11 @@ pub extern "C" fn rs_mbrtoc8(
     // expect reversed UTF-8 byte sequence
     ps.u8_buffer[1..len].reverse();
 
-    if !rc8.is_null() {
-      *pc8 = ps.u8_buffer[0];
+    if !c8.is_null() {
+      unsafe { *c8 = ps.u8_buffer[0] };
     }
 
-    if *pc8 == b'\0' {
+    if ps.u8_buffer[0] == b'\0' {
       return 0;
     }
   }
@@ -305,36 +301,33 @@ pub extern "C" fn rs_mbrtoc16(
     locale::get_real_locale(locale::get_thread_locale_ptr());
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-  let rc16 = pc16;
-  let mut c16: char16_t = 0;
-  let (pc16, buffer): (&mut char16_t, &[u8]) = if s.is_null() {
-    (&mut c16, &[0u8])
-  } else if pc16.is_null() {
-    unsafe { (&mut c16, core::slice::from_raw_parts(s as *const u8, n)) }
+  let (c16, buffer): (*mut char16_t, &[u8]) = if s.is_null() {
+    ps.u16_surrogate = 0;
+    ps.u16_buffer = [0u16; 2];
+
+    (ptr::null_mut(), &[0u8])
+  } else if n == 0 {
+    (pc16, &[])
   } else {
-    unsafe { (&mut *pc16, core::slice::from_raw_parts(s as *const u8, n)) }
+    unsafe { (pc16, core::slice::from_raw_parts(s as *const u8, n)) }
   };
 
   if ps.u16_surrogate != 0 {
-    if !rc16.is_null() {
-      *pc16 = ps.u16_surrogate;
+    if !c16.is_null() {
+      unsafe { *c16 = ps.u16_surrogate };
     }
     ps.u16_surrogate = 0;
     return -3isize as size_t;
   }
 
   let mut c32: char32_t = 0;
-  let l: ssize_t = (ctype.converter.mbtoc32)(&mut c32, buffer, &mut ps);
+  let l = (ctype.converter.mbtoc32)(&mut c32, buffer, &mut ps);
   if l >= 0 {
-    match l {
-      | 0 => {
-        if !rc16.is_null() {
-          *pc16 = 0;
-        }
-        return 0;
-      },
-      | -1 | -2 => return l as size_t,
-      | _ => {}
+    if l == 0 {
+      if !c16.is_null() {
+        unsafe { *c16 = 0 };
+      }
+      return 0;
     }
 
     let decoded = match char::from_u32(c32) {
@@ -356,16 +349,16 @@ pub extern "C" fn rs_mbrtoc16(
       let trailing = ps.u16_buffer[1];
 
       ps.u16_surrogate = trailing;
-      if !rc16.is_null() {
-        *pc16 = leading;
+      if !c16.is_null() {
+        unsafe { *c16 = leading };
       }
     } else {
-      if !rc16.is_null() {
-        *pc16 = ps.u16_buffer[0];
+      if !c16.is_null() {
+        unsafe { *c16 = ps.u16_buffer[0] };
       }
     }
 
-    if *pc16 == '\0' as char16_t {
+    if ps.u16_buffer[0] == 0 {
       return 0;
     }
   }
@@ -391,18 +384,30 @@ pub extern "C" fn rs_mbrtoc32(
     locale::get_real_locale(locale::get_thread_locale_ptr());
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-  let mut c32: char32_t = 0;
-  let (pc32, buffer): (&mut char32_t, &[u8]) = if s.is_null() {
-    (&mut c32, &[0u8])
-  } else if pc32.is_null() {
-    unsafe { (&mut c32, core::slice::from_raw_parts(s as *const u8, n)) }
+  let (c32, buffer): (*mut char32_t, &[u8]) = if s.is_null() {
+    ps.reset();
+
+    (ptr::null_mut(), &[0u8])
+  } else if n == 0 {
+    (pc32, &[])
   } else {
-    unsafe { (&mut *pc32, core::slice::from_raw_parts(s as *const u8, n)) }
+    unsafe { (pc32, core::slice::from_raw_parts(s as *const u8, n)) }
   };
 
-  let l: ssize_t = (ctype.converter.mbtoc32)(pc32, buffer, &mut ps);
-  if l >= 0 && *pc32 == '\0' as char32_t {
+  let mut out: char32_t = 0;
+  let l = (ctype.converter.mbtoc32)(&mut out, buffer, &mut ps);
+
+  if l < 0 {
+    return l as size_t;
+  }
+
+  if !c32.is_null() {
+    unsafe { *c32 = out };
+  }
+
+  if out == 0 {
     return 0;
   }
+
   l as size_t
 }

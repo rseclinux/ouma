@@ -112,14 +112,13 @@ pub extern "C" fn rs_vsscanf(
   }
 
   let locale = locale::get_thread_locale();
-  get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let format = unsafe {
     slice::from_raw_parts(format as *const u8, string::rs_strlen(format))
   };
 
   let mut consumer = unsafe {
-    StringConsumer::new(buffer as *const u8, string::rs_strlen(buffer), ctype)
+    StringConsumer::new(buffer as *const u8, string::rs_strlen(buffer))
   };
 
   let result = scanf::inner_scanf(&locale, &mut consumer, format, &mut vlist);

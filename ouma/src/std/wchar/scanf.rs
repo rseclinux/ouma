@@ -114,7 +114,6 @@ pub extern "C" fn rs_vswscanf(
   }
 
   let locale = locale::get_thread_locale();
-  get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let format = unsafe {
     slice::from_raw_parts(format as *const u32, super::rs_wcslen(format))
@@ -123,8 +122,7 @@ pub extern "C" fn rs_vswscanf(
   let mut consumer = unsafe {
     string_consumer::StringConsumer::new(
       buffer as *const u32,
-      super::rs_wcslen(buffer),
-      ctype
+      super::rs_wcslen(buffer)
     )
   };
 

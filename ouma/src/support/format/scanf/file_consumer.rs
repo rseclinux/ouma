@@ -2,22 +2,34 @@ use {
   super::{Consumer, SChar},
   crate::{
     std::{stdio::FILE, stdlib},
-    support::{format::error::FormatError, locale, stdio::IOError}
+    support::{format::error::FormatError, locale, stdio::IOError},
+    types::mbstate_t
   },
-  core::{marker::PhantomData, mem}
+  core::marker::PhantomData
 };
 
 pub(crate) struct FileConsumer<'a, T> {
   file: &'a mut FILE,
   converted: usize,
   consumed: usize,
+  multibyte: [u8; stdlib::constants::MB_LEN_MAX],
+  pending: usize,
+  pending_len: usize,
   _phantom: PhantomData<T>
 }
 
 impl<'a, T: SChar> FileConsumer<'a, T> {
   #[inline]
   pub const fn new(file: &'a mut FILE) -> Self {
-    Self { file, converted: 0, consumed: 0, _phantom: PhantomData }
+    Self {
+      file,
+      converted: 0,
+      consumed: 0,
+      multibyte: [0u8; stdlib::constants::MB_LEN_MAX],
+      pending: 0,
+      pending_len: 0,
+      _phantom: PhantomData
+    }
   }
 
   #[inline]
@@ -33,6 +45,23 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
   #[inline]
   pub fn get_read(&self) -> usize {
     self.consumed
+  }
+}
+
+impl<'a> Consumer for FileConsumer<'a, u8> {
+  type FormatChar = u8;
+
+  #[inline]
+  fn consume(&mut self) -> Result<Self::FormatChar, FormatError> {
+    self.consume_u8()
+  }
+
+  #[inline]
+  fn vomit(
+    &mut self,
+    ch: Self::FormatChar
+  ) -> Result<(), FormatError> {
+    self.vomit_u8(ch)
   }
 
   #[inline]
@@ -77,24 +106,18 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
       | Err(_) => return Err(FormatError::Io)
     };
 
-    if mem::size_of::<T>() == mem::size_of::<u8>() {
-      let locale = locale::get_thread_locale();
-      get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
-      let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
-      let result = (ctype.converter.c32tomb)(&mut buffer, ch);
-      if result < 0 &&
-        !char::from_u32(ch)
-          .and_then(|c| Some(c.is_whitespace()))
-          .unwrap_or(false)
-      {
-        return Err(FormatError::InvalidSequence);
-      }
-
-      self.consumed += result as usize;
-    } else {
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+    let ret = (ctype.converter.c32tomb)(&mut buffer, ch);
+    if ret < 0 {
+      // since getwc already consumed the char
       self.consumed += 1;
+      return Err(FormatError::InvalidSequence);
     }
+
+    self.consumed += ret as usize;
 
     Ok(ch)
   }
@@ -104,8 +127,19 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
     &mut self,
     ch: u32
   ) -> Result<(), FormatError> {
-    debug_assert!(self.consumed > 0);
     debug_assert!(self.file.error() == 0 && self.file.eof() == 0);
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
+    let ret = (ctype.converter.c32tomb)(&mut buffer, ch);
+    if ret < 0 {
+      return Err(FormatError::InvalidSequence);
+    }
+
+    let ret = ret as usize;
+    debug_assert!(self.consumed >= ret);
 
     if let Err(e) = self.file.ungetwc(ch) {
       match e {
@@ -114,69 +148,9 @@ impl<'a, T: SChar> FileConsumer<'a, T> {
       };
     };
 
-    if mem::size_of::<T>() == mem::size_of::<u8>() {
-      let locale = locale::get_thread_locale();
-      get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
-
-      let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
-      let result = (ctype.converter.c32tomb)(&mut buffer, ch);
-      if result < 0 {
-        return Err(FormatError::InvalidSequence);
-      }
-
-      let result = result as usize;
-
-      debug_assert!(self.consumed.checked_sub(result).is_some());
-
-      self.consumed -= result;
-    } else {
-      self.consumed -= 1;
-    }
+    self.consumed -= ret;
 
     Ok(())
-  }
-}
-
-impl<'a> Consumer for FileConsumer<'a, u8> {
-  type FormatChar = u8;
-
-  #[inline]
-  fn consume(&mut self) -> Result<Self::FormatChar, FormatError> {
-    self.consume_u8()
-  }
-
-  #[inline]
-  fn vomit(
-    &mut self,
-    ch: Self::FormatChar
-  ) -> Result<(), FormatError> {
-    self.vomit_u8(ch)
-  }
-
-  #[inline]
-  fn consume_u8(&mut self) -> Result<u8, FormatError> {
-    self.consume_u8()
-  }
-
-  #[inline]
-  fn vomit_u8(
-    &mut self,
-    ch: u8
-  ) -> Result<(), FormatError> {
-    self.vomit_u8(ch)
-  }
-
-  #[inline]
-  fn consume_u32(&mut self) -> Result<u32, FormatError> {
-    self.consume_u32()
-  }
-
-  #[inline]
-  fn vomit_u32(
-    &mut self,
-    ch: u32
-  ) -> Result<(), FormatError> {
-    self.vomit_u32(ch)
   }
 
   #[inline]
@@ -213,20 +187,90 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
 
   #[inline]
   fn consume_u8(&mut self) -> Result<u8, FormatError> {
-    self.consume_u8()
+    if self.pending < self.pending_len {
+      let b = self.multibyte[self.pending];
+      self.consumed += 1;
+      self.pending += 1;
+      return Ok(b);
+    }
+
+    let ch = match self.file.getwc() {
+      | Ok(ch) => ch,
+      | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
+      | Err(_) => return Err(FormatError::Io)
+    };
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let ret = (ctype.converter.c32tomb)(&mut self.multibyte, ch);
+    if ret < 0 {
+      self.pending = 0;
+      self.pending_len = 0;
+      self.consumed += 1;
+      return Err(FormatError::InvalidSequence);
+    }
+
+    let ret = ret as usize;
+
+    self.consumed += 1;
+    self.pending_len = ret.max(1);
+    self.pending = 1;
+
+    Ok(self.multibyte[0])
   }
 
   #[inline]
   fn vomit_u8(
     &mut self,
-    ch: u8
+    _ch: u8
   ) -> Result<(), FormatError> {
-    self.vomit_u8(ch)
+    debug_assert!(self.consumed > 0);
+
+    if self.pending > 0 {
+      self.consumed -= 1;
+      self.pending -= 1;
+      return Ok(());
+    }
+
+    if self.pending_len == 0 {
+      return Err(FormatError::BadMatch);
+    }
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let save = self.pending_len;
+    self.pending_len = 0;
+
+    let mut ps = mbstate_t::new();
+    let mut ch = 0u32;
+    let ret =
+      (ctype.converter.mbtoc32)(&mut ch, &self.multibyte[..save], &mut ps);
+    if ret < 0 {
+      return Err(FormatError::InvalidSequence);
+    }
+
+    if let Err(e) = self.file.ungetwc(ch) {
+      match e {
+        | IOError::EndOfFile => return Err(FormatError::EndOfFile),
+        | _ => return Err(FormatError::Io)
+      };
+    };
+
+    Ok(())
   }
 
   #[inline]
   fn consume_u32(&mut self) -> Result<u32, FormatError> {
-    self.consume_u32()
+    match self.file.getwc() {
+      | Ok(ch) => {
+        self.consumed += 1;
+        Ok(ch)
+      },
+      | Err(IOError::EndOfFile) => Err(FormatError::EndOfFile),
+      | Err(_) => Err(FormatError::Io)
+    }
   }
 
   #[inline]
@@ -234,7 +278,19 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
     &mut self,
     ch: u32
   ) -> Result<(), FormatError> {
-    self.vomit_u32(ch)
+    debug_assert!(self.consumed > 0);
+    debug_assert!(self.file.error() == 0 && self.file.eof() == 0);
+
+    if let Err(e) = self.file.ungetwc(ch) {
+      match e {
+        | IOError::EndOfFile => return Err(FormatError::EndOfFile),
+        | _ => return Err(FormatError::Io)
+      };
+    };
+
+    self.consumed -= 1;
+
+    Ok(())
   }
 
   #[inline]

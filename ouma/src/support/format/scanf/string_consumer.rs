@@ -2,7 +2,8 @@ use {
   super::{Consumer, SChar},
   crate::{
     std::stdlib,
-    support::{format::error::FormatError, locale::ctype::CtypeObject}
+    support::{format::error::FormatError, locale},
+    types::mbstate_t
   },
   core::slice
 };
@@ -14,16 +15,14 @@ pub(crate) struct StringConsumer<'a, T> {
   converted: usize,
   multibyte: [u8; stdlib::constants::MB_LEN_MAX],
   pending: usize,
-  pending_len: usize,
-  ctype: &'a CtypeObject<'a>
+  pending_len: usize
 }
 
 impl<'a, T: SChar> StringConsumer<'a, T> {
   #[inline]
   pub const unsafe fn new(
     ptr: *const T,
-    len: usize,
-    ctype: &'a CtypeObject
+    len: usize
   ) -> Self {
     let buffer = unsafe { slice::from_raw_parts(ptr, len) };
     Self {
@@ -32,8 +31,7 @@ impl<'a, T: SChar> StringConsumer<'a, T> {
       converted: 0,
       multibyte: [0u8; stdlib::constants::MB_LEN_MAX],
       pending: 0,
-      pending_len: 0,
-      ctype
+      pending_len: 0
     }
   }
 
@@ -90,17 +88,29 @@ impl<'a> Consumer for StringConsumer<'a, u32> {
       self.pending += 1;
       return Ok(b);
     }
+
     if self.consumed >= self.buffer.len() {
       return Err(FormatError::EndOfFile);
     }
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
     let c32 = self.buffer[self.consumed];
-    let ret = (self.ctype.converter.c32tomb)(&mut self.multibyte, c32);
-    if ret <= 0 {
+    let ret = (ctype.converter.c32tomb)(&mut self.multibyte, c32);
+    if ret < 0 {
+      self.pending = 0;
+      self.pending_len = 0;
+      self.consumed += 1;
       return Err(FormatError::InvalidSequence);
     }
+
+    let ret = ret as usize;
+
     self.consumed += 1;
-    self.pending_len = ret as usize;
+    self.pending_len = ret.max(1);
     self.pending = 1;
+
     Ok(self.multibyte[0])
   }
 
@@ -122,16 +132,34 @@ impl<'a> Consumer for StringConsumer<'a, u32> {
     &mut self,
     _ch: u8
   ) -> Result<(), FormatError> {
+    debug_assert!(self.consumed > 0);
+
     if self.pending > 0 {
       self.pending -= 1;
       return Ok(());
     }
-    debug_assert!(self.pending_len > 0);
-    debug_assert!(self.consumed > 0);
-    if self.pending_len > 0 {
-      self.consumed -= 1;
-      self.pending_len = 0;
+
+    if self.pending_len == 0 {
+      return Err(FormatError::BadMatch);
     }
+
+    let locale = locale::get_thread_locale();
+    get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
+
+    let save = self.pending_len;
+    self.pending_len = 0;
+
+    let mut ps = mbstate_t::new();
+    let mut ch = 0u32;
+    let ret =
+      (ctype.converter.mbtoc32)(&mut ch, &self.multibyte[..save], &mut ps);
+    if ret < 0 {
+      return Err(FormatError::InvalidSequence);
+    }
+
+    // unget the ch
+    self.consumed -= 1;
+
     Ok(())
   }
 

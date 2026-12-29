@@ -52,7 +52,7 @@ pub fn format_float<C: Consumer>(
   }
 
   let width = if arg.width == 0 || arg.width > FLOAT_STR_ARRAY_SIZE {
-    usize::MAX
+    FLOAT_STR_ARRAY_SIZE
   } else {
     arg.width
   };
@@ -173,7 +173,7 @@ pub fn format_float<C: Consumer>(
             } else {
               try_push_into_slice(&mut buf, c)?;
             }
-          },
+          }
         };
 
         nan_idx += 1;

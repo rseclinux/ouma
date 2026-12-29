@@ -44,7 +44,7 @@ pub fn format_integer<C: Consumer>(
   }
 
   let width = if arg.width == 0 || arg.width > INT_STR_ARRAY_SIZE {
-    usize::MAX
+    INT_STR_ARRAY_SIZE
   } else {
     arg.width
   };

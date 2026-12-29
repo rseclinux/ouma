@@ -56,6 +56,8 @@ pub extern "C" fn rs_fclose(stream: *mut FILE) -> c_int {
 
   let result = stream.close();
 
+  stream.set_closed();
+
   drop(stream);
 
   match result {

@@ -406,6 +406,18 @@ TEST(fflush, fpurge)
 }
 #endif
 
+TEST(fclose, double)
+{
+  RS_FILE* f;
+
+  f = rs_fopen(path, "w");
+  ASSERT_TRUE(f != NULL);
+  ASSERT_TRUE(rs_fclose(f) == 0);
+  ASSERT_TRUE(rs_fclose(f) == EOF);
+
+  (void)unlink(path);
+}
+
 static inline void
 make_content(const char* s)
 {

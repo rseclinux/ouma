@@ -10,7 +10,12 @@ use {
     types::{mbstate_t, off_t}
   },
   allocator_api2::boxed::Box,
-  core::{ffi::CStr, ptr, slice}
+  core::{
+    ffi::CStr,
+    ptr,
+    slice,
+    sync::atomic::{AtomicBool, Ordering}
+  }
 };
 
 pub mod fdio;
@@ -372,7 +377,8 @@ pub(crate) struct FileHandle {
   orientation: Option<FileOrientation>,
   prev_op: Option<FileOp>,
   err: bool,
-  eof: bool
+  eof: bool,
+  is_closed: AtomicBool
 }
 
 // C wrappers are backed by FileHandle's Reentrant Mutex
@@ -419,7 +425,8 @@ impl FileHandle {
       orientation: None,
       prev_op: None,
       err: false,
-      eof: false
+      eof: false,
+      is_closed: AtomicBool::new(false)
     })
   }
 
@@ -451,7 +458,8 @@ impl FileHandle {
       orientation: None,
       prev_op: None,
       err: false,
-      eof: false
+      eof: false,
+      is_closed: AtomicBool::new(false)
     }
   }
 
@@ -460,12 +468,20 @@ impl FileHandle {
     if ptr.is_null() {
       return Err(errno::EBADF);
     }
+    let is_closed = unsafe { (&*ptr).is_closed.load(Ordering::Relaxed) };
+    if is_closed {
+      return Err(errno::EBADF);
+    }
     Ok(unsafe { &mut *ptr })
   }
 
   #[inline]
   pub unsafe fn from_raw_boxed<'a>(ptr: *mut Self) -> Result<Box<Self>, i32> {
     if ptr.is_null() {
+      return Err(errno::EBADF);
+    }
+    let is_closed = unsafe { (&*ptr).is_closed.load(Ordering::Relaxed) };
+    if is_closed {
       return Err(errno::EBADF);
     }
     Ok(unsafe { Box::from_raw(ptr) })
@@ -537,6 +553,11 @@ impl FileHandle {
   #[inline]
   pub(crate) fn is_wide_oriented(&self) -> bool {
     matches!(self.orientation, Some(FileOrientation::Wide))
+  }
+
+  #[inline]
+  pub(crate) fn set_closed(&self) {
+    self.is_closed.store(true, Ordering::Relaxed);
   }
 
   #[inline]

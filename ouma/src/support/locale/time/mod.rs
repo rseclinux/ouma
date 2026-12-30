@@ -368,7 +368,7 @@ fn get_format_pattern(
           while iter.peek() == Some(&other) {
             iter.next();
           }
-        },
+        }
       }
     } else if ch == '\'' {
       loop {

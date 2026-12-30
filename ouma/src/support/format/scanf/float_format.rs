@@ -9,12 +9,11 @@ use {
     format::error::FormatError,
     locale::{ctype::CtypeObject, numeric::NumericObject}
   },
-  smallvec::SmallVec
+  allocation::vec::Vec,
+  fallible_collections::FallibleVec
 };
 
 const INF_STR: &[u32] = u32str_from_ascii!(b"infinity");
-
-const FLOAT_STR_ARRAY_SIZE: usize = 2048; // Enough to round trip with Ryu
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FloatParserState {
@@ -22,18 +21,6 @@ enum FloatParserState {
   MaybeHex,
   Digits,
   Exponent
-}
-
-#[inline]
-fn try_push_into_slice(
-  buf: &mut SmallVec<[u32; FLOAT_STR_ARRAY_SIZE]>,
-  value: u32
-) -> Result<(), FormatError> {
-  if buf.try_reserve_exact(1).is_err() {
-    return Err(FormatError::InvalidArg);
-  }
-  buf.push(value);
-  Ok(())
 }
 
 #[inline]
@@ -51,14 +38,10 @@ pub fn format_float<C: Consumer>(
     return Err(FormatError::InvalidArg);
   }
 
-  let width = if arg.width == 0 || arg.width > FLOAT_STR_ARRAY_SIZE {
-    FLOAT_STR_ARRAY_SIZE
-  } else {
-    arg.width
-  };
+  let width = if arg.width == 0 { usize::MAX } else { arg.width };
   let decimal_point = numeric.get_decimal_point().unwrap_or('\0');
 
-  let mut buf: SmallVec<[u32; FLOAT_STR_ARRAY_SIZE]> = SmallVec::new();
+  let mut buf: Vec<u32> = Vec::new();
 
   loop {
     let c = consumer.consume_u32()?;
@@ -90,7 +73,7 @@ pub fn format_float<C: Consumer>(
     if state == FloatParserState::MaybeHex && !is_hex {
       state = FloatParserState::Digits;
       if ch.to_ascii_lowercase() == 'x' {
-        try_push_into_slice(&mut buf, c_cur)?;
+        buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
         is_hex = true;
         k += 1;
         continue;
@@ -101,9 +84,9 @@ pub fn format_float<C: Consumer>(
     let parsing_exponent = state == FloatParserState::Exponent;
 
     if (ch == '+' || ch == '-') && !parsing_exponent {
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
     } else if ch.to_ascii_lowercase() == 'i' {
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
 
       let mut inf_idx = 1usize;
 
@@ -122,7 +105,7 @@ pub fn format_float<C: Consumer>(
           break;
         }
 
-        try_push_into_slice(&mut buf, c)?;
+        buf.try_push(c).map_err(|_| FormatError::Allocation)?;
 
         inf_idx += 1;
       }
@@ -131,7 +114,7 @@ pub fn format_float<C: Consumer>(
         consumer, &buf, ptr, arg, ctype, numeric
       );
     } else if ch.to_ascii_lowercase() == 'n' {
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
 
       let mut nan_idx = 0usize;
 
@@ -147,31 +130,31 @@ pub fn format_float<C: Consumer>(
             if c != 'a'.into() && c != 'A'.into() {
               break;
             } else {
-              try_push_into_slice(&mut buf, c)?;
+              buf.try_push(c).map_err(|_| FormatError::Allocation)?;
             }
           },
           | 1 => {
             if c != 'n'.into() && c != 'N'.into() {
               break;
             } else {
-              try_push_into_slice(&mut buf, c)?;
+              buf.try_push(c).map_err(|_| FormatError::Allocation)?;
             }
           },
           | 2 => {
             if c != '('.into() {
               break;
             } else {
-              try_push_into_slice(&mut buf, c)?;
+              buf.try_push(c).map_err(|_| FormatError::Allocation)?;
             }
           },
           | _ => {
             if c == ')'.into() {
-              try_push_into_slice(&mut buf, c)?;
+              buf.try_push(c).map_err(|_| FormatError::Allocation)?;
               break;
             } else if !(ctype.casemap.isalnum)(c) && c != '_'.into() {
               break;
             } else {
-              try_push_into_slice(&mut buf, c)?;
+              buf.try_push(c).map_err(|_| FormatError::Allocation)?;
             }
           }
         };
@@ -196,16 +179,17 @@ pub fn format_float<C: Consumer>(
       } else {
         state = FloatParserState::Digits;
       }
-      try_push_into_slice(&mut buf, c_cur)?;
+
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
     } else if !parsing_exponent {
       if ch.is_digit(if is_hex { 16 } else { 10 }) {
-        try_push_into_slice(&mut buf, c_cur)?;
+        buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
         got_mant_digits = true;
       } else {
         if ch == decimal_point {
-          try_push_into_slice(&mut buf, c_cur)?;
+          buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
         } else if ch == '+' || ch == '-' {
-          try_push_into_slice(&mut buf, c_cur)?;
+          buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
           got_mant_digits = false;
         } else if (ch.to_ascii_lowercase() == 'p' && is_hex) ||
           (ch.to_ascii_lowercase() == 'e' && !is_hex)
@@ -215,7 +199,7 @@ pub fn format_float<C: Consumer>(
             break;
           }
 
-          try_push_into_slice(&mut buf, c_cur)?;
+          buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
           state = FloatParserState::Exponent;
         } else {
           consumer.vomit_u32(c_cur)?;
@@ -224,7 +208,7 @@ pub fn format_float<C: Consumer>(
       }
     } else if parsing_exponent {
       if ch == '-' || ch == '+' || ch.is_digit(10) {
-        try_push_into_slice(&mut buf, c_cur)?;
+        buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
       } else {
         consumer.vomit_u32(c_cur)?;
         break;

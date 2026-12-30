@@ -9,7 +9,7 @@ use {
     support::locale,
     types::{mbstate_t, off_t}
   },
-  allocator_api2::boxed::Box,
+  allocation::boxed::Box,
   core::{
     ffi::CStr,
     ptr,

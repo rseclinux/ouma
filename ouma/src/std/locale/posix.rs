@@ -5,7 +5,7 @@ use {
     support::locale,
     types::{c_char, c_int, locale_t}
   },
-  allocator_api2::boxed::Box,
+  allocation::boxed::Box,
   core::{ffi::CStr, ptr}
 };
 

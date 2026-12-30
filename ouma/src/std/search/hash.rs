@@ -4,7 +4,7 @@ use {
     std::errno::{self, set_errno},
     types::{c_int, c_uint, size_t}
   },
-  allocator_api2::{boxed::Box, vec::Vec},
+  allocation::{boxed::Box, vec::Vec},
   core::{cell::SyncUnsafeCell, ffi, ptr, slice}
 };
 

@@ -7,7 +7,7 @@ use {
     },
     types::c_char
   },
-  allocator_api2::{boxed::Box, unsize_box},
+  allocation::boxed::Box,
   core::{ffi::CStr, ptr}
 };
 
@@ -151,7 +151,7 @@ extern "C" fn rs_fopen(
   let bufmode =
     if boxed.is_terminal() { BufferMode::Line } else { BufferMode::Full };
 
-  let unsiz: Box<dyn FileInner> = unsize_box!(boxed);
+  let unsiz: Box<dyn FileInner> = boxed;
 
   let fsiz = unsafe { size_from_fd(fd) };
   let fsiz = if fsiz < 1 { stdio::constants::BUFSIZ } else { fsiz as usize };

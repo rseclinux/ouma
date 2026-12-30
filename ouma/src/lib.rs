@@ -27,7 +27,8 @@
   f128,
   sync_unsafe_cell,
   iter_order_by,
-  abort_immediate
+  abort_immediate,
+  allocator_ext
 )]
 #![cfg_attr(any(target_arch = "x86", target_arch = "x86_64"), feature(x87_f80))]
 

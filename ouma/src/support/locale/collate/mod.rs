@@ -3,9 +3,10 @@ use {
   crate::{std::errno, types::c_int},
   allocation::{
     borrow::{Cow, ToOwned},
-    string::String
+    collections::TryReserveError,
+    string::String,
+    vec::Vec
   },
-  allocator_api2::{collections::TryReserveError, vec::Vec},
   bstr::{B, ByteSlice},
   core::{cmp::Ordering, ffi},
   icu_collator::{

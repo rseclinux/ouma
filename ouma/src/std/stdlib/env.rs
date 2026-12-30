@@ -5,8 +5,10 @@ use {
     support::sync::Lock,
     types::{c_char, c_int}
   },
-  allocation::collections::{BTreeMap, btree_map},
-  allocator_api2::{SliceExt, vec::Vec},
+  allocation::{
+    collections::{BTreeMap, btree_map},
+    vec::Vec
+  },
   core::{
     ffi::CStr,
     mem,
@@ -53,7 +55,8 @@ fn try_vec_push<T: Copy>(
   something: T,
   out: &mut Vec<T>
 ) -> Result<(), c_int> {
-  out.push_within_capacity(something).map_err(|_| errno::ENOMEM)?;
+  out.try_reserve(1).map_err(|_| errno::ENOMEM)?;
+  out.push(something);
 
   Ok(())
 }
@@ -399,7 +402,7 @@ impl EnvironManager {
       needs_realloc = true;
     }
 
-    if self.envs.remove(&name.to_vec2()).is_none() {
+    if self.envs.remove(&name.to_vec()).is_none() {
       return Ok(());
     }
 
@@ -430,7 +433,7 @@ impl EnvironManager {
       self.sync_from_global().ok()?;
     }
 
-    let Some(result) = self.envs.get_mut(&name.to_vec2()) else {
+    let Some(result) = self.envs.get_mut(&name.to_vec()) else {
       return None;
     };
 

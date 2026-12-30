@@ -12,22 +12,9 @@ use {
     },
     types::{intmax_t, uintmax_t}
   },
-  smallvec::SmallVec
+  allocation::vec::Vec,
+  fallible_collections::FallibleVec
 };
-
-const INT_STR_ARRAY_SIZE: usize = 512;
-
-#[inline]
-fn try_push_into_slice(
-  buf: &mut SmallVec<[u32; INT_STR_ARRAY_SIZE]>,
-  value: u32
-) -> Result<(), FormatError> {
-  if buf.try_reserve_exact(1).is_err() {
-    return Err(FormatError::InvalidArg);
-  }
-  buf.push(value);
-  Ok(())
-}
 
 #[inline]
 pub fn format_integer<C: Consumer>(
@@ -43,15 +30,11 @@ pub fn format_integer<C: Consumer>(
     return Err(FormatError::InvalidArg);
   }
 
-  let width = if arg.width == 0 || arg.width > INT_STR_ARRAY_SIZE {
-    INT_STR_ARRAY_SIZE
-  } else {
-    arg.width
-  };
+  let width = if arg.width == 0 { usize::MAX } else { arg.width };
   let spec = char::from_u32((ctype.casemap.tolower)(arg.specifier.into()))
     .unwrap_or('\0');
 
-  let mut buf: SmallVec<[u32; INT_STR_ARRAY_SIZE]> = SmallVec::new();
+  let mut buf: Vec<u32> = Vec::new();
 
   loop {
     let c = consumer.consume_u32()?;
@@ -91,7 +74,7 @@ pub fn format_integer<C: Consumer>(
 
     if (ch == '-' || ch == '+') && !got_sign && k == 0 {
       got_sign = true;
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
       k += 1;
       continue;
     }
@@ -137,10 +120,10 @@ pub fn format_integer<C: Consumer>(
       buf.last() == Some(&('0' as u32));
 
     if ch.is_digit(base) {
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
       got_number = true;
     } else if may_have_pfx {
-      try_push_into_slice(&mut buf, c_cur)?;
+      buf.try_push(c_cur).map_err(|_| FormatError::Allocation)?;
       got_number = false;
       pfx = Some(ch);
       base = pfx_base;

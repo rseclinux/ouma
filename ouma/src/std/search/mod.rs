@@ -3,7 +3,7 @@ use {
     std::{stdlib::comparison_fn_t, string},
     types::{c_char, c_int, size_t}
   },
-  allocator_api2::boxed::Box,
+  allocation::boxed::Box,
   core::{ffi::c_void, ptr}
 };
 

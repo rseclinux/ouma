@@ -26,13 +26,13 @@ shared = []
 static = []
 
 [dependencies]
-allocator-api2.workspace = true
 argon2.workspace = true
 atomic_refcell.workspace = true
 base64ct.workspace = true
 bnum.workspace = true
 bstr = { workspace = true, optional = true }
 dlmalloc.workspace = true
+fallible_collections.workspace = true
 icu_calendar = { workspace = true, optional = true }
 icu_casemap = { workspace = true, optional = true }
 icu_collator = { workspace = true, optional = true }

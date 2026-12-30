@@ -4,8 +4,7 @@ pub mod error;
 pub mod verscmp;
 
 use {
-  allocation::{borrow::Cow, ffi::CString},
-  allocator_api2::vec::Vec,
+  allocation::{borrow::Cow, ffi::CString, vec::Vec},
   core::{ffi::CStr, str}
 };
 

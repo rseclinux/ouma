@@ -5,7 +5,7 @@ use {
 };
 
 #[inline]
-pub fn format_narrow_string<E: Emitter>(
+pub(super) fn format_narrow_string<E: Emitter>(
   emitter: &mut E,
   value: &[u8],
   arg: &PrintfArgument
@@ -29,7 +29,7 @@ pub fn format_narrow_string<E: Emitter>(
 }
 
 #[inline]
-fn format_wide_string<E: Emitter>(
+pub(super) fn format_wide_string<E: Emitter>(
   emitter: &mut E,
   value: &[u32],
   arg: &PrintfArgument,

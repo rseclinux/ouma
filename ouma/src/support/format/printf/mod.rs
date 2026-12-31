@@ -319,12 +319,12 @@ pub fn inner_printf<'a, E: Emitter>(
         },
         | 's' => {
           let value = unsafe { args_cache.get_string(arg.modifier, pos_idx)? };
-          string_format::format_string(emitter, &value, &arg)?;
+          string_format::format_string(emitter, &value, &arg, ctype)?;
         },
         | 'S' => {
           arg.modifier = LengthModifier::Long;
           let value = unsafe { args_cache.get_string(arg.modifier, pos_idx)? };
-          string_format::format_string(emitter, &value, &arg)?;
+          string_format::format_string(emitter, &value, &arg, ctype)?;
         },
         | 'p' => {
           let value = unsafe { args_cache.get_pointer(pos_idx)? };

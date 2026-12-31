@@ -128,6 +128,11 @@ fn format_narrow_string<C: Consumer>(
         outlen = newlen;
       }
 
+      if !arg.allocate && required > width + 1 {
+        consumer.vomit_u32(c)?;
+        break;
+      }
+
       let out = unsafe { slice::from_raw_parts_mut(outptr, required - 1) };
       out[k..required - 1].copy_from_slice(&buf[..encoded_len]);
 

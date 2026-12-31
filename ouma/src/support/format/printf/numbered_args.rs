@@ -61,7 +61,7 @@ fn safe_strspn<T: Into<CharToAscii> + Copy>(
 pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
   format: &[T],
   ctype: &CtypeObject
-) -> usize {
+) -> Option<usize> {
   let mut result = 0usize;
   let mut index = 0usize;
 
@@ -71,14 +71,14 @@ pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
 
     if get_ascii_char(ch).to_char() == '%' {
       if result >= NUMBERED_ARG_MAX {
-        return result;
+        return Some(result);
       }
 
       let mut got_numarg = false;
       {
         let numarg = get_numbered_arg(format, &mut index, ctype);
         if numarg > NUMBERED_ARG_MAX {
-          return 0;
+          return None;
         }
         if numarg > 0 {
           got_numarg = true;
@@ -94,7 +94,7 @@ pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
         index += 1;
         let numarg = get_numbered_arg(format, &mut index, ctype);
         if numarg == 0 || numarg > NUMBERED_ARG_MAX {
-          return 0;
+          return Some(0);
         }
         if result < numarg {
           result = numarg;
@@ -109,7 +109,7 @@ pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
           index += 1;
           let numarg = get_numbered_arg(format, &mut index, ctype);
           if numarg == 0 || numarg > NUMBERED_ARG_MAX {
-            return 0;
+            return Some(0);
           }
           if result < numarg {
             result = numarg;
@@ -127,12 +127,12 @@ pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
       if !got_numarg &&
         safe_strchr("dibBouxXfFeEgGaAcspCS", spec as u32).is_some()
       {
-        return 0;
+        return Some(0);
       }
     }
   }
 
-  result
+  Some(result)
 }
 
 #[inline]

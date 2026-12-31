@@ -827,6 +827,32 @@ TEST(snprintf, hexadecimal_float_subnormal)
 }
 #endif
 
+TEST(snprintf, pos_arg_exhaust)
+{
+  REVERT_TO_C_LOCALE();
+
+  char buf[64];
+
+  rs_errno = 0;
+  int ret = rs_snprintf(buf, sizeof(buf), "%4097$d", 42);
+  EXPECT_LT(ret, 0);
+  EXPECT_EQ(rs_errno, EINVAL);
+}
+
+TEST(snprintf, no_n_format)
+{
+  REVERT_TO_C_LOCALE();
+
+  char buf[64];
+  int written = 0;
+
+  rs_errno = 0;
+  int ret = rs_snprintf(buf, sizeof(buf), "hello %n world", &written);
+  EXPECT_LT(ret, 0);
+  EXPECT_EQ(rs_errno, EINVAL);
+  EXPECT_EQ(written, 0);
+}
+
 TEST(sprintf, example)
 {
   REVERT_TO_C_LOCALE();

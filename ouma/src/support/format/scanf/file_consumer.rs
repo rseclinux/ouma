@@ -1,7 +1,7 @@
 use {
   super::{Consumer, SChar},
   crate::{
-    std::{stdio::FILE, stdlib},
+    std::{errno, stdio::FILE, stdlib},
     support::{format::error::FormatError, locale, stdio::IOError},
     types::mbstate_t
   },
@@ -72,7 +72,10 @@ impl<'a> Consumer for FileConsumer<'a, u8> {
         Ok(ch)
       },
       | Err(IOError::EndOfFile) => Err(FormatError::EndOfFile),
-      | Err(_) => Err(FormatError::Io)
+      | Err(IOError::Errno(e)) => Err(FormatError::Errno(e)),
+      | Err(IOError::Partial(_, e)) => {
+        Err(FormatError::Errno(e.unwrap_or(errno::EIO)))
+      }
     }
   }
 
@@ -89,7 +92,10 @@ impl<'a> Consumer for FileConsumer<'a, u8> {
     if let Err(e) = self.file.ungetc(ch) {
       match e {
         | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-        | _ => return Err(FormatError::Io)
+        | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+        | IOError::Partial(_, e) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     };
 
@@ -103,7 +109,10 @@ impl<'a> Consumer for FileConsumer<'a, u8> {
     let ch = match self.file.getwc() {
       | Ok(ch) => ch,
       | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-      | Err(_) => return Err(FormatError::Io)
+      | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+      | Err(IOError::Partial(_, e)) => {
+        return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+      }
     };
 
     let locale = locale::get_thread_locale();
@@ -144,7 +153,10 @@ impl<'a> Consumer for FileConsumer<'a, u8> {
     if let Err(e) = self.file.ungetwc(ch) {
       match e {
         | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-        | _ => return Err(FormatError::Io)
+        | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+        | IOError::Partial(_, e) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     };
 
@@ -201,7 +213,10 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
     let ch = match self.file.getwc() {
       | Ok(ch) => ch,
       | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-      | Err(_) => return Err(FormatError::Io)
+      | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+      | Err(IOError::Partial(_, e)) => {
+        return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+      }
     };
 
     self.consumed += 1;
@@ -260,7 +275,10 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
     if let Err(e) = self.file.ungetwc(ch) {
       match e {
         | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-        | _ => return Err(FormatError::Io)
+        | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+        | IOError::Partial(_, e) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     };
 
@@ -275,7 +293,10 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
         Ok(ch)
       },
       | Err(IOError::EndOfFile) => Err(FormatError::EndOfFile),
-      | Err(_) => Err(FormatError::Io)
+      | Err(IOError::Errno(e)) => Err(FormatError::Errno(e)),
+      | Err(IOError::Partial(_, e)) => {
+        Err(FormatError::Errno(e.unwrap_or(errno::EIO)))
+      }
     }
   }
 
@@ -290,7 +311,10 @@ impl<'a> Consumer for FileConsumer<'a, u32> {
     if let Err(e) = self.file.ungetwc(ch) {
       match e {
         | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-        | _ => return Err(FormatError::Io)
+        | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+        | IOError::Partial(_, e) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     };
 

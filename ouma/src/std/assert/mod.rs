@@ -1,6 +1,9 @@
 use {
-  crate::types::{c_char, c_uint},
-  core::ffi::CStr
+  crate::{
+    std::stdio,
+    types::{c_char, c_uint}
+  },
+  core::{process, sync::atomic::Ordering}
 };
 
 #[unsafe(no_mangle)]
@@ -10,13 +13,16 @@ extern "C" fn rs___assert_fail(
   line: c_uint,
   function: *const c_char
 ) {
-  let assertion =
-    unsafe { CStr::from_ptr(assertion).to_str().unwrap_or("<assertion>") };
-  let file = unsafe { CStr::from_ptr(file).to_str().unwrap_or("<file>") };
-  let function =
-    unsafe { CStr::from_ptr(function).to_str().unwrap_or("<function>") };
-  let progname = "<progname>"; // TODO: replace it with real getprogname()
-  panic!(
-    "{progname}: {file}: {line}: {function}: Assertion \"`{assertion}`\" failed."
-  ); // TODO: replace with safe_abort!()
+  unsafe {
+    stdio::printf::rs_fprintf(
+      stdio::streams::rs_stderr.load(Ordering::SeqCst),
+      c"%s:%u: %s%sAssertion `%s' failed.\n".as_ptr(),
+      file,
+      line,
+      if function.is_null() { c"".as_ptr() } else { function },
+      if function.is_null() { c"".as_ptr() } else { c": ".as_ptr() },
+      assertion
+    );
+  }
+  process::crash();
 }

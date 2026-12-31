@@ -195,9 +195,7 @@ pub extern "C" fn rs_vasprintf(
 
   match result {
     | Err(x) => {
-      if matches!(x, FormatError::Overflow | FormatError::InvalidSequence) {
-        errno::set_errno(x.to_errno());
-      }
+      x.set_errno();
       let p: *mut u8 = emitter.get_buffer();
       stdlib::alloc::rs_free(p.cast());
       -1
@@ -251,9 +249,7 @@ pub extern "C" fn rs_vfprintf(
 
   match result {
     | Err(x) => {
-      if !matches!(x, FormatError::BadMatch | FormatError::EndOfFile) {
-        errno::set_errno(x.to_errno());
-      }
+      x.set_errno();
       -1
     },
     | Ok(x) => x as c_int
@@ -294,9 +290,7 @@ pub extern "C" fn rs_vsnprintf(
 
   match result {
     | Err(x) => {
-      if matches!(x, FormatError::Overflow | FormatError::InvalidSequence) {
-        errno::set_errno(x.to_errno());
-      }
+      x.set_errno();
       -1
     },
     | Ok(x) => x as c_int
@@ -324,9 +318,7 @@ pub extern "C" fn rs_vsprintf(
 
   match result {
     | Err(x) => {
-      if matches!(x, FormatError::Overflow | FormatError::InvalidSequence) {
-        errno::set_errno(x.to_errno());
-      }
+      x.set_errno();
       -1
     },
     | Ok(x) => x as c_int

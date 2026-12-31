@@ -148,7 +148,10 @@ pub fn inner_printf<'a, E: Emitter>(
   let mut type_buffer = [NumArgType::default(); NUMBERED_ARG_MAX];
   let mut value_buffer = [ArgumentValues::NotSpecified; NUMBERED_ARG_MAX];
 
-  let numarg_len = numbered_args::get_numarg_length(format, ctype);
+  let numarg_len = match numbered_args::get_numarg_length(format, ctype) {
+    | Some(l) => l,
+    | None => return Err(FormatError::InvalidArg)
+  };
   let numarg_types = numbered_args::get_numarg_types(
     format,
     numarg_len,
@@ -164,6 +167,10 @@ pub fn inner_printf<'a, E: Emitter>(
     )
   };
   let use_numbered_args = numarg_values_len > 0;
+
+  if use_numbered_args && numarg_values_len > numbered_args::NUMBERED_ARG_MAX {
+    panic!("a");
+  }
 
   let mut args_cache = numbered_args::VaListCache::new(args.clone());
   if use_numbered_args {

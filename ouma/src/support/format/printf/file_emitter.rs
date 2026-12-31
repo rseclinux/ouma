@@ -1,7 +1,7 @@
 use {
   super::{Emitter, PChar},
   crate::{
-    std::{stdio::FILE, stdlib},
+    std::{errno, stdio::FILE, stdlib},
     support::{format::error::FormatError, locale, stdio::IOError}
   },
   core::{ascii::Char, marker::PhantomData}
@@ -43,7 +43,10 @@ impl<'a> Emitter for FileEmitter<'a, u8> {
       match self.file.putc(ch.into()) {
         | Ok(_) => self.written += 1,
         | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-        | Err(_) => return Err(FormatError::Io)
+        | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+        | Err(IOError::Partial(_, e)) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     }
     Ok(())
@@ -59,7 +62,10 @@ impl<'a> Emitter for FileEmitter<'a, u8> {
       match self.file.putc(ch) {
         | Ok(_) => self.written += 1,
         | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-        | Err(_) => return Err(FormatError::Io)
+        | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+        | Err(IOError::Partial(_, e)) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     }
     Ok(())
@@ -84,7 +90,10 @@ impl<'a> Emitter for FileEmitter<'a, u8> {
       if let Err(e) = self.file.putwc(ch) {
         match e {
           | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-          | _ => return Err(FormatError::Io)
+          | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+          | IOError::Partial(_, e) => {
+            return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+          }
         };
       }
 
@@ -126,7 +135,10 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
       match self.file.putwc(ch.into()) {
         | Ok(_) => self.written += 1,
         | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-        | Err(_) => return Err(FormatError::Io)
+        | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+        | Err(IOError::Partial(_, e)) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     }
     Ok(())
@@ -147,7 +159,10 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
       if let Err(e) = self.file.putwc(ch) {
         match e {
           | IOError::EndOfFile => return Err(FormatError::EndOfFile),
-          | _ => return Err(FormatError::Io)
+          | IOError::Errno(e) => return Err(FormatError::Errno(e)),
+          | IOError::Partial(_, e) => {
+            return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+          }
         };
       }
 
@@ -167,7 +182,10 @@ impl<'a> Emitter for FileEmitter<'a, u32> {
       match self.file.putwc(ch) {
         | Ok(_) => self.written += 1,
         | Err(IOError::EndOfFile) => return Err(FormatError::EndOfFile),
-        | Err(_) => return Err(FormatError::Io)
+        | Err(IOError::Errno(e)) => return Err(FormatError::Errno(e)),
+        | Err(IOError::Partial(_, e)) => {
+          return Err(FormatError::Errno(e.unwrap_or(errno::EIO)));
+        }
       };
     }
     Ok(())

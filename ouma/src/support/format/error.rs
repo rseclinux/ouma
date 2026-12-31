@@ -1,4 +1,4 @@
-use crate::{std::errno, types::c_int};
+use crate::std::errno;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FormatError {
@@ -9,26 +9,20 @@ pub enum FormatError {
   BadFileDesc,
   EndOfFile,
   Overflow,
-  Io
+  Errno(i32)
 }
 
 impl FormatError {
   #[inline]
-  pub fn to_errno(&self) -> c_int {
+  pub fn set_errno(self) {
     match self {
-      | Self::EndOfFile => 0,
-      | Self::Allocation => errno::ENOMEM,
-      | Self::InvalidArg => errno::EINVAL,
-      | Self::InvalidSequence => errno::EILSEQ,
-      | Self::BadMatch => 0,
-      | Self::BadFileDesc => errno::EBADF,
-      | Self::Overflow => errno::EOVERFLOW,
-      | Self::Io => errno::EIO
-    }
-  }
-
-  #[inline]
-  pub fn eligible_for_errno(&self) -> bool {
-    !matches!(self, Self::EndOfFile | Self::BadMatch)
+      | Self::BadMatch | Self::EndOfFile => {},
+      | Self::Allocation => errno::set_errno(errno::ENOMEM),
+      | Self::InvalidArg => errno::set_errno(errno::EINVAL),
+      | Self::InvalidSequence => errno::set_errno(errno::EILSEQ),
+      | Self::BadFileDesc => errno::set_errno(errno::EBADF),
+      | Self::Overflow => errno::set_errno(errno::EOVERFLOW),
+      | Self::Errno(e) => errno::set_errno(e)
+    };
   }
 }

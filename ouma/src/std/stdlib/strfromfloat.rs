@@ -1,6 +1,6 @@
 use {
   crate::{
-    std::{errno, string},
+    std::string,
     support::{
       format::printf::{Emitter, strfrom},
       locale
@@ -55,9 +55,7 @@ extern "C" fn rs_strfromd(
   match result {
     | Ok(_) => emitter.get_written() as c_int,
     | Err(e) => {
-      if e.eligible_for_errno() {
-        errno::set_errno(e.to_errno());
-      }
+      e.set_errno();
       -1
     }
   }
@@ -92,9 +90,7 @@ extern "C" fn rs_strfroml(
   match result {
     | Ok(_) => emitter.get_written() as c_int,
     | Err(e) => {
-      if e.eligible_for_errno() {
-        errno::set_errno(e.to_errno());
-      }
+      e.set_errno();
       -1
     }
   }

@@ -1,7 +1,6 @@
 use {
   super::grouping::NumericGrouping,
   crate::{
-    std::errno,
     support::{
       float::rounding_mode::get_rounding,
       locale::monetary::MonetaryObject,
@@ -420,8 +419,7 @@ pub fn inner_strfmon<E: MonetaryEmitter>(
         let negsuffix_w = w(&negsuffix, negsuffixlen);
         let mut possuffix_w = w(&possuffix, possuffixlen);
 
-        let result = ryu::format_ryu(value, right_prec as i32, get_rounding())
-          .ok_or(errno::EOVERFLOW)?;
+        let result = ryu::format_ryu(value, right_prec as i32, get_rounding());
 
         let digits = result.digits;
         let ndigits = result.ndigits;

@@ -135,10 +135,8 @@ where
 
   let result = if conv == FloatConv::Fixed {
     ftoa::format_dragon4(value, needed_digits, get_rounding())
-      .ok_or(FormatError::Overflow)?
   } else {
     ftoa::format_dragon4_exp(value, needed_digits, get_rounding())
-      .ok_or(FormatError::Overflow)?
   };
 
   let mut digits = result.digits;
@@ -371,10 +369,8 @@ pub fn format_float_ryu<E: Emitter>(
 
   let result = if conv == FloatConv::Fixed {
     ryu::format_ryu(value, needed_digits, get_rounding())
-      .ok_or(FormatError::Overflow)?
   } else {
     ryu::format_ryu_exp(value, needed_digits, get_rounding())
-      .ok_or(FormatError::Overflow)?
   };
 
   let mut digits = result.digits;

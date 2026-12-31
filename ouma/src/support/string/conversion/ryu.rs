@@ -9,10 +9,8 @@ use {
   core::ascii
 };
 
-const RYU_BUFSIZE: usize = 2048;
-
 pub struct RyuReturn {
-  pub digits: [ascii::Char; RYU_BUFSIZE],
+  pub digits: [ascii::Char; 2048],
   pub ndigits: usize,
   pub exponenta: i32
 }
@@ -20,7 +18,7 @@ pub struct RyuReturn {
 impl Default for RyuReturn {
   #[inline]
   fn default() -> Self {
-    Self { digits: [ascii::Char::Null; RYU_BUFSIZE], ndigits: 0, exponenta: 0 }
+    Self { digits: [ascii::Char::Null; 2048], ndigits: 0, exponenta: 0 }
   }
 }
 
@@ -378,11 +376,7 @@ pub fn format_ryu(
   value: f64,
   precision: i32,
   round: Rounding
-) -> Option<RyuReturn> {
-  if precision >= 0 && (precision as usize) > RYU_BUFSIZE {
-    return None;
-  }
-
+) -> RyuReturn {
   let mantissa = value.get_explicit_mantissa();
   let exponent = value.get_explicit_exponent() - f64::FRACTION_LEN as i32;
 
@@ -542,7 +536,7 @@ pub fn format_ryu(
   }
 
   let result = RyuReturn { digits: buffer, ndigits: index, exponenta };
-  Some(result)
+  result
 }
 
 #[inline]
@@ -550,11 +544,7 @@ pub fn format_ryu_exp(
   value: f64,
   precision: i32,
   round: Rounding
-) -> Option<RyuReturn> {
-  if precision >= 0 && (precision as usize) > RYU_BUFSIZE {
-    return None;
-  }
-
+) -> RyuReturn {
   let mantissa = value.get_explicit_mantissa();
   let exponent = value.get_explicit_exponent() - f64::FRACTION_LEN as i32;
 
@@ -754,5 +744,5 @@ pub fn format_ryu_exp(
   }
 
   let result = RyuReturn { digits: buffer, ndigits: index, exponenta };
-  Some(result)
+  result
 }

@@ -394,14 +394,10 @@ pub fn format_dragon4<T: FloatBits + DragonFloat>(
   value: T,
   precision: i32,
   round: Rounding
-) -> Option<DragonReturn>
+) -> DragonReturn
 where
   T::Bn: DragonInt + bnum::cast::CastFrom<T::StorageType>,
   u8: bnum::cast::CastFrom<T::Bn> {
-  if precision >= 0 && (precision as usize) > DRAGON_STRING_BUFSZ {
-    return None;
-  }
-
   let mantissa = value.get_explicit_mantissa();
   let exponent = value.get_explicit_exponent() - T::FRACTION_LEN as i32;
 
@@ -422,7 +418,7 @@ where
     value.is_sign_negative()
   );
 
-  Some(result)
+  result
 }
 
 #[inline]
@@ -430,14 +426,10 @@ pub fn format_dragon4_exp<T: FloatBits + DragonFloat>(
   value: T,
   precision: i32,
   round: Rounding
-) -> Option<DragonReturn>
+) -> DragonReturn
 where
   T::Bn: DragonInt + bnum::cast::CastFrom<T::StorageType>,
   u8: bnum::cast::CastFrom<T::Bn> {
-  if precision >= 0 && (precision as usize) > DRAGON_STRING_BUFSZ {
-    return None;
-  }
-
   let mantissa = value.get_explicit_mantissa();
   let exponent = value.get_explicit_exponent() - T::FRACTION_LEN as i32;
 
@@ -462,5 +454,5 @@ where
     value.is_sign_negative()
   );
 
-  Some(result)
+  result
 }

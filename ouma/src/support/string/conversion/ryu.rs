@@ -9,8 +9,10 @@ use {
   core::ascii
 };
 
+pub(crate) const RYU_BUFSIZ: usize = 2048;
+
 pub struct RyuReturn {
-  pub digits: [ascii::Char; 2048],
+  pub digits: [ascii::Char; RYU_BUFSIZ],
   pub ndigits: usize,
   pub exponenta: i32
 }
@@ -18,7 +20,7 @@ pub struct RyuReturn {
 impl Default for RyuReturn {
   #[inline]
   fn default() -> Self {
-    Self { digits: [ascii::Char::Null; 2048], ndigits: 0, exponenta: 0 }
+    Self { digits: [ascii::Char::Null; RYU_BUFSIZ], ndigits: 0, exponenta: 0 }
   }
 }
 
@@ -380,7 +382,7 @@ pub fn format_ryu(
   let mantissa = value.get_explicit_mantissa();
   let exponent = value.get_explicit_exponent() - f64::FRACTION_LEN as i32;
 
-  let mut buffer = [ascii::Char::Null; 2048];
+  let mut buffer = [ascii::Char::Null; RYU_BUFSIZ];
   let mut index = 0usize;
   let mut nonzero = false;
 
@@ -550,7 +552,7 @@ pub fn format_ryu_exp(
 
   let print_decimal_pont = precision > 0;
 
-  let mut buffer = [ascii::Char::Null; 2048];
+  let mut buffer = [ascii::Char::Null; RYU_BUFSIZ];
   let mut index = 0usize;
   let mut exponenta = 0i32;
   let mut precision = precision - 1;

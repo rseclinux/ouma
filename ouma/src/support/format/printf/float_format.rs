@@ -133,6 +133,11 @@ where
     needed_digits = 1;
   }
 
+  // arg.precision is u32 then it is safe to cast to usize
+  if (needed_digits as usize) > ftoa::DRAGON_STRING_BUFSZ {
+    return Err(FormatError::Overflow);
+  }
+
   let result = if conv == FloatConv::Fixed {
     ftoa::format_dragon4(value, needed_digits, get_rounding())
   } else {
@@ -365,6 +370,11 @@ pub fn format_float_ryu<E: Emitter>(
 
   if conv == FloatConv::Automatic && needed_digits == 0 {
     needed_digits = 1;
+  }
+
+  // read dragon4 comment about that
+  if (needed_digits as usize) > ryu::RYU_BUFSIZ {
+    return Err(FormatError::Overflow);
   }
 
   let result = if conv == FloatConv::Fixed {

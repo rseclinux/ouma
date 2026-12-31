@@ -20,13 +20,9 @@ fn format_narrow_char<C: Consumer>(
 
   if arg.allocate {
     let alloc_len = if arg.width == 0 {
-      16 * mem::size_of::<u8>()
+      16
     } else {
-      arg
-        .width
-        .checked_add(1)
-        .and_then(|c| c.checked_mul(mem::size_of::<u8>()))
-        .ok_or(FormatError::Overflow)?
+      arg.width.checked_add(1).ok_or(FormatError::Overflow)?
     };
 
     let p = alloc::rs_malloc(alloc_len);

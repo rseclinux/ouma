@@ -9,6 +9,7 @@ use {
     locale::{ctype::CtypeObject, numeric::NumericObject},
     traits::char::{
       CharToAscii,
+      CharToUnicode,
       MatchChar,
       get_ascii_char,
       get_ascii_char_with_index
@@ -134,7 +135,7 @@ impl HPD {
   const MAX_SHIFT_AMOUNT: u32 = (core::mem::size_of::<u64>() - 4) as u32;
 
   #[inline]
-  pub fn new<T: Into<CharToAscii> + Copy + MatchChar>(
+  pub fn new<T: Into<CharToAscii> + Copy + MatchChar + CharToUnicode>(
     src: &[T],
     numeric: &NumericObject,
     ctype: &CtypeObject
@@ -148,6 +149,12 @@ impl HPD {
     let mut ndigits = 0usize;
     let mut digits = [0u8; MAX_NUM_DIGITS];
     let mut trunc = false;
+
+    if let Some(ch) = CharToUnicode::get_unicode_char(src, current) &&
+      (ctype.casemap.isspace)(ch.into())
+    {
+      current += 1;
+    }
 
     if let Some(ch) = get_ascii_char_with_index(src, current) &&
       (ch == '+' || ch == '-')

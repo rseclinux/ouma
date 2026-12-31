@@ -21,7 +21,12 @@ use {
     locale::{ctype::CtypeObject, numeric::NumericObject},
     string::conversion::hpd,
     traits::{
-      char::{CharToAscii, MatchChar, get_ascii_char_with_index},
+      char::{
+        CharToAscii,
+        CharToUnicode,
+        MatchChar,
+        get_ascii_char_with_index
+      },
       float::{Float, FloatBits}
     }
   },
@@ -441,7 +446,10 @@ fn clinger_fast_path<F: FloatBits + Clinger>(
 }
 
 #[inline]
-fn simple_decimal<T: MatchChar + Into<CharToAscii> + Copy, F: FloatBits>(
+fn simple_decimal<
+  T: MatchChar + Into<CharToAscii> + CharToUnicode + Copy,
+  F: FloatBits
+>(
   sign: Sign,
   src: &[T],
   round: Rounding,
@@ -556,7 +564,7 @@ fn simple_decimal<T: MatchChar + Into<CharToAscii> + Copy, F: FloatBits>(
 
 #[inline]
 fn decimal_exp_to_float<
-  T: MatchChar + Into<CharToAscii> + Copy,
+  T: MatchChar + Into<CharToAscii> + CharToUnicode + Copy,
   F: EiselLemire + Clinger
 >(
   exp10: i32,
@@ -748,7 +756,7 @@ fn hexadecimal_exp_to_float<
 
 #[inline]
 pub fn strtofloat<
-  T: MatchChar + Into<CharToAscii> + Copy,
+  T: MatchChar + Into<CharToAscii> + CharToUnicode + Copy,
   F: EiselLemire + Clinger
 >(
   src: &[T],
@@ -761,7 +769,7 @@ pub fn strtofloat<
 
   let decimal_point: char = numeric.get_decimal_point().unwrap_or('.');
 
-  while let Some(c) = get_ascii_char_with_index(src, index) &&
+  while let Some(c) = CharToUnicode::get_unicode_char(src, index) &&
     (ctype.casemap.isspace)(c as u32)
   {
     index += 1;

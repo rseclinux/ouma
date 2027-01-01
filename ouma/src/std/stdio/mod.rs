@@ -2,7 +2,7 @@ use {
   crate::{
     std::errno,
     support::stdio::{FileHandle, IOError, SeekWhence},
-    types::{c_char, c_int, c_long, mbstate_t, off_t, size_t}
+    types::{c_char, c_int, c_long, off_t, size_t}
   },
   core::{
     ffi::{CStr, c_void},
@@ -21,7 +21,6 @@ pub mod unlocked;
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct FilePos {
-  pub mbstate: mbstate_t,
   pub offset: off_t
 }
 

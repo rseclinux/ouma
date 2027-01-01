@@ -841,8 +841,6 @@ impl FileHandle {
     // on success it clears eof flag
     self.seek(pos.offset, SeekWhence::Start)?;
 
-    unsafe { ptr::copy_nonoverlapping(&pos.mbstate, &mut self.ps, 1) };
-
     Ok(())
   }
 
@@ -854,8 +852,6 @@ impl FileHandle {
     let offset = self.tell()?;
 
     pos.offset = offset;
-
-    unsafe { ptr::copy_nonoverlapping(&self.ps, &mut pos.mbstate, 1) };
 
     Ok(())
   }

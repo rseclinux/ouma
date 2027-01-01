@@ -1,6 +1,5 @@
 #include "common.h"
 #include "common_locale.h"
-#include "common_mbstate.h"
 
 #include <array>
 #include <cerrno>
@@ -13,7 +12,6 @@ typedef int64_t rs_off_t;
 
 typedef struct
 {
-  ouma_mbstate_t ps;
   rs_off_t offset;
 } rs_fpos_t;
 

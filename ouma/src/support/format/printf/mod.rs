@@ -3,7 +3,12 @@ use {
   crate::support::{
     format::length,
     locale,
-    traits::char::{CharToAscii, get_ascii_char, get_ascii_char_with_index}
+    traits::char::{
+      CharToAscii,
+      CharToUnicode,
+      get_ascii_char,
+      get_ascii_char_with_index
+    }
   },
   core::{ascii, ffi::VaList},
   num_traits::ConstZero,
@@ -24,7 +29,10 @@ pub mod string_format;
 pub mod values;
 
 pub trait Emitter {
-  type FormatChar: Copy + Into<CharToAscii> + num_traits::ConstZero;
+  type FormatChar: Copy
+    + Into<CharToAscii>
+    + CharToUnicode
+    + num_traits::ConstZero;
 
   fn get_written(&self) -> usize;
   fn emit_u8_slice(

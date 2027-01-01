@@ -2,8 +2,9 @@ use {
   super::StrToError,
   crate::support::{
     locale::ctype::CtypeObject,
-    traits::char::{CharToAscii, get_ascii_char_with_index}
-  }
+    traits::char::{CharToAscii, CharToUnicode, get_ascii_char_with_index}
+  },
+  core::mem
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -43,7 +44,7 @@ fn validate_base_prefix<T: Into<CharToAscii> + Copy>(
 }
 
 #[inline]
-pub fn strtoint<T: Into<CharToAscii> + Copy, I>(
+pub fn strtoint<T: Into<CharToAscii> + CharToUnicode + Copy, I>(
   src: &[T],
   base: i32,
   ctype: &CtypeObject
@@ -60,10 +61,14 @@ where
   let mut has_number = false;
   let mut has_overflow = false;
 
-  while let Some(c) = get_ascii_char_with_index(src, index) &&
+  while let Some(c) = CharToUnicode::get_unicode_char(src, index) &&
     (ctype.casemap.isspace)(c as u32)
   {
-    index += 1;
+    if mem::size_of::<T>() == mem::size_of::<u32>() {
+      index += 1;
+    } else {
+      index += c.len_utf8();
+    }
   }
 
   let mut negative = false;

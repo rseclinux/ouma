@@ -30,6 +30,7 @@ use {
       float::{Float, FloatBits}
     }
   },
+  core::mem,
   num_traits::{Bounded, One, PrimInt, Zero}
 };
 
@@ -772,7 +773,11 @@ pub fn strtofloat<
   while let Some(c) = CharToUnicode::get_unicode_char(src, index) &&
     (ctype.casemap.isspace)(c as u32)
   {
-    index += 1;
+    if mem::size_of::<T>() == mem::size_of::<u32>() {
+      index += 1;
+    } else {
+      index += c.len_utf8();
+    }
   }
 
   let negative = if let Some(c) = get_ascii_char_with_index(src, index) &&

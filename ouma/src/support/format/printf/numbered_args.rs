@@ -8,7 +8,12 @@ use {
       length::{self, LengthModifier}
     },
     locale::ctype::CtypeObject,
-    traits::char::{CharToAscii, get_ascii_char, get_ascii_char_with_index}
+    traits::char::{
+      CharToAscii,
+      CharToUnicode,
+      get_ascii_char,
+      get_ascii_char_with_index
+    }
   },
   core::ffi::VaList,
   num_traits::ConstZero
@@ -58,7 +63,9 @@ fn safe_strspn<T: Into<CharToAscii> + Copy>(
 }
 
 #[inline]
-pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
+pub fn get_numarg_length<
+  T: Into<CharToAscii> + CharToUnicode + Copy + ConstZero
+>(
   format: &[T],
   ctype: &CtypeObject
 ) -> Option<usize> {
@@ -136,7 +143,10 @@ pub fn get_numarg_length<T: Into<CharToAscii> + Copy + ConstZero>(
 }
 
 #[inline]
-pub fn get_numarg_types<'a, T: Into<CharToAscii> + Copy + ConstZero>(
+pub fn get_numarg_types<
+  'a,
+  T: Into<CharToAscii> + CharToUnicode + Copy + ConstZero
+>(
   format: &[T],
   arg_num_len: usize,
   buffer: &'a mut [NumArgType; NUMBERED_ARG_MAX],

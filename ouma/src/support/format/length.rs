@@ -1,7 +1,7 @@
 use crate::support::{
   locale::ctype::CtypeObject,
   string::conversion::strtoint,
-  traits::char::{CharToAscii, get_ascii_char_with_index}
+  traits::char::{CharToAscii, CharToUnicode, get_ascii_char_with_index}
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +27,10 @@ impl Default for LengthModifier {
 }
 
 #[inline]
-pub fn parse_length_modifier<'a, T: Copy + Into<CharToAscii>>(
+pub fn parse_length_modifier<
+  'a,
+  T: Copy + Into<CharToAscii> + CharToUnicode
+>(
   fmt: &[T],
   index: &mut usize,
   ctype: &CtypeObject<'a>

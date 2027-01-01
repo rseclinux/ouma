@@ -109,6 +109,11 @@ fn format_narrow_string<C: Consumer>(
         }
       };
 
+      if required - 1 > width {
+        consumer.vomit_u32(c)?;
+        break;
+      }
+
       if arg.allocate && required > outlen {
         let newlen = match outlen.checked_mul(2) {
           | Some(n) => n.max(required),
@@ -126,11 +131,6 @@ fn format_narrow_string<C: Consumer>(
 
         outptr = new.cast();
         outlen = newlen;
-      }
-
-      if !arg.allocate && required > width + 1 {
-        consumer.vomit_u32(c)?;
-        break;
       }
 
       let out = unsafe { slice::from_raw_parts_mut(outptr, required - 1) };

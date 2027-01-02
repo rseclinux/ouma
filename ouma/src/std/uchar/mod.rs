@@ -222,9 +222,6 @@ pub extern "C" fn rs_mbrtoc8(
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let (c8, buffer): (*mut char8_t, &[u8]) = if s.is_null() {
-    ps.u8_buffer = [0; 4];
-    ps.u8_position = 0;
-
     (ptr::null_mut(), &[0u8])
   } else if n == 0 {
     (pc8, &[])
@@ -302,9 +299,6 @@ pub extern "C" fn rs_mbrtoc16(
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let (c16, buffer): (*mut char16_t, &[u8]) = if s.is_null() {
-    ps.u16_surrogate = 0;
-    ps.u16_buffer = [0u16; 2];
-
     (ptr::null_mut(), &[0u8])
   } else if n == 0 {
     (pc16, &[])
@@ -385,8 +379,6 @@ pub extern "C" fn rs_mbrtoc32(
   get_slot!(ctype, locale.ctype, locale::ctype::CtypeObject);
 
   let (c32, buffer): (*mut char32_t, &[u8]) = if s.is_null() {
-    ps.reset();
-
     (ptr::null_mut(), &[0u8])
   } else if n == 0 {
     (pc32, &[])

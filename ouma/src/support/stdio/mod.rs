@@ -902,6 +902,7 @@ impl FileHandle {
     }
   }
 
+  #[inline]
   fn purge_unget_chars(
     &mut self,
     n: usize

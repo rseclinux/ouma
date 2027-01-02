@@ -4,6 +4,7 @@
 #include <array>
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <gtest/gtest.h>
 #include <unistd.h>
@@ -860,4 +861,219 @@ TEST(fread_fwrite, mixed)
 
   ASSERT_EQ(0, rs_fclose(f));
   ASSERT_EQ(0, unlink(path));
+}
+
+TEST(clearerr, good)
+{
+  char buf[2048];
+  RS_FILE* fp;
+
+  fp = rs_fopen("/etc/passwd", "r");
+  ASSERT_TRUE(fp);
+
+  while (rs_feof(fp) == 0)
+    (void)rs_fread(buf, sizeof(buf), 1, fp);
+
+  ASSERT_NE(rs_feof(fp), 0);
+
+  rs_errno = 0;
+  rs_clearerr(fp);
+
+  ASSERT_EQ(rs_errno, 0);
+  ASSERT_EQ(rs_feof(fp), 0);
+  ASSERT_NE(rs_fclose(fp), EOF);
+}
+
+TEST(clearerr, bad)
+{
+  RS_FILE* fp;
+
+  fp = rs_fopen("/etc/passwd", "r");
+
+  ASSERT_TRUE(fp);
+  ASSERT_EQ(rs_fclose(fp), 0);
+
+  rs_errno = 0;
+  rs_clearerr(fp);
+
+  ASSERT_EQ(rs_errno, 0);
+}
+
+TEST(feof, example)
+{
+  RS_FILE* fp = rs_fopen(path, "w+");
+  ASSERT_TRUE(fp);
+  ASSERT_FALSE(rs_feof(fp));
+
+  ASSERT_EQ(EOF, rs_getc(fp));
+  ASSERT_TRUE(rs_feof(fp));
+  ASSERT_FALSE(rs_ferror(fp));
+
+  ASSERT_EQ(0, rs_fclose(fp));
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(ferror, example)
+{
+  RS_FILE* fp = rs_fopen("/dev/null", "r");
+  ASSERT_TRUE(fp);
+  ASSERT_FALSE(rs_ferror(fp));
+
+  rs_fprintf(fp, "Hello, world");
+  ASSERT_TRUE(rs_ferror(fp));
+  ASSERT_EQ(0, rs_fclose(fp));
+}
+
+TEST(fgetc, example)
+{
+  constexpr char CONTENT[] = "123456789";
+  constexpr size_t WRITE_SIZE = sizeof(CONTENT) - 1;
+
+  {
+    RS_FILE* file = rs_fopen(path, "w");
+    ASSERT_FALSE(file == nullptr);
+
+    ASSERT_EQ(rs_fwrite(CONTENT, 1, WRITE_SIZE, file), WRITE_SIZE);
+
+    ASSERT_EQ(rs_fgetc(file), EOF);
+    ASSERT_EQ(rs_errno, EBADF);
+
+    ASSERT_EQ(rs_feof(file), 0);
+    ASSERT_NE(rs_ferror(file), 0);
+
+    ASSERT_EQ(0, rs_fclose(file));
+  }
+
+  {
+    RS_FILE* file = rs_fopen(path, "r");
+    ASSERT_FALSE(file == nullptr);
+
+    for (size_t i = 0; i < WRITE_SIZE; ++i) {
+      ASSERT_EQ(rs_fgetc(file), int('1' + i));
+    }
+
+    ASSERT_EQ(rs_fgetc(file), EOF);
+    ASSERT_NE(rs_feof(file), 0);
+    ASSERT_EQ(rs_ferror(file), 0);
+
+    ASSERT_EQ(0, rs_fclose(file));
+  }
+
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(fgets, example)
+{
+  char buff[8];
+  char* output;
+
+  {
+    RS_FILE* file = rs_fopen(path, "w");
+    ASSERT_FALSE(file == nullptr);
+
+    constexpr char CONTENT[] = "123456789\n"
+                               "1234567\n"
+                               "123456\n"
+                               "1";
+    constexpr size_t WRITE_SIZE = sizeof(CONTENT) - 1;
+
+    ASSERT_EQ(rs_fwrite(CONTENT, 1, WRITE_SIZE, file), WRITE_SIZE);
+
+    ASSERT_EQ(rs_fgets(buff, 8, file), static_cast<char*>(nullptr));
+    ASSERT_ERRNO_EQ(EBADF);
+
+    ASSERT_EQ(rs_feof(file), 0);
+    ASSERT_NE(rs_ferror(file), 0);
+
+    ASSERT_EQ(0, rs_fclose(file));
+  }
+
+  rs_errno = 0;
+
+  {
+    RS_FILE* file = rs_fopen(path, "r");
+    ASSERT_FALSE(file == nullptr);
+
+    output = rs_fgets(buff, 1, file);
+    ASSERT_TRUE(output == buff);
+    ASSERT_EQ(buff[0], '\0');
+    ASSERT_ERRNO_SUCCESS();
+
+    output = rs_fgets(buff, 0, file);
+    ASSERT_TRUE(output == nullptr);
+    ASSERT_ERRNO_EQ(EINVAL);
+
+    rs_errno = 0;
+
+    const char* output_arr[] = {
+      "1234567", "89\n", "1234567", "\n", "123456\n", "1",
+    };
+
+    constexpr size_t ARR_SIZE = sizeof(output_arr) / sizeof(char*);
+
+    for (size_t i = 0; i < ARR_SIZE; ++i) {
+      output = rs_fgets(buff, 8, file);
+
+      ASSERT_TRUE(output == buff);
+      ASSERT_EQ(rs_ferror(file), 0);
+
+      EXPECT_STREQ(buff, output_arr[i]);
+    }
+
+    ASSERT_NE(rs_feof(file), 0);
+    ASSERT_EQ(rs_ferror(file), 0);
+    ASSERT_ERRNO_SUCCESS();
+
+    output = rs_fgets(buff, 8, file);
+    ASSERT_TRUE(output == nullptr);
+    ASSERT_NE(rs_feof(file), 0);
+    ASSERT_ERRNO_SUCCESS();
+
+    ASSERT_EQ(0, rs_fclose(file));
+  }
+
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(ungetc, example)
+{
+  RS_FILE* file = rs_fopen(path, "w");
+  ASSERT_FALSE(file == nullptr);
+
+  constexpr char CONTENT[] = "abcdef";
+  constexpr size_t CONTENT_SIZE = sizeof(CONTENT);
+  ASSERT_EQ(CONTENT_SIZE, rs_fwrite(CONTENT, 1, CONTENT_SIZE, file));
+
+  ASSERT_EQ(EOF, rs_ungetc('1', file));
+  ASSERT_EQ(0, rs_fclose(file));
+
+  file = rs_fopen(path, "r+");
+  ASSERT_FALSE(file == nullptr);
+
+  ASSERT_EQ(EOF, rs_ungetc(EOF, file));
+  char c;
+  ASSERT_EQ(rs_fread(&c, 1, 1, file), size_t(1));
+  ASSERT_EQ(c, CONTENT[0]);
+  ASSERT_EQ(rs_ungetc(int(c), file), int(c));
+
+  char data[CONTENT_SIZE];
+  ASSERT_EQ(CONTENT_SIZE, rs_fread(data, 1, CONTENT_SIZE, file));
+  ASSERT_STREQ(CONTENT, data);
+
+  ASSERT_EQ(0, rs_fseek(file, 0, SEEK_SET));
+
+  int unget_char = 'z';
+  ASSERT_EQ(unget_char, rs_ungetc(unget_char, file));
+  ASSERT_EQ(EOF, rs_ungetc(unget_char, file));
+
+  char new_data[CONTENT_SIZE + 1];
+  ASSERT_EQ(CONTENT_SIZE + 1, rs_fread(new_data, 1, CONTENT_SIZE + 1, file));
+  ASSERT_STREQ("zabcdef", new_data);
+
+  ASSERT_EQ(size_t(1), rs_fwrite("x", 1, 1, file));
+  ASSERT_EQ(EOF, rs_ungetc('1', file));
+
+  ASSERT_EQ(0, rs_fclose(file));
+
+  ASSERT_EQ(unlink(path), 0);
 }

@@ -367,11 +367,13 @@ impl InnerOwnership {
 pub(crate) struct FileHandle {
   inner: InnerOwnership,
   initial: [u8; 1],
-  bufmode: BufferMode,
+  ungetbuf: [u8; stdlib::constants::MB_LEN_MAX],
+  ungetclen: usize,
   buf: Buffer,
   bufpos: usize,     // current position in (some) buffer
   bufread: usize, // number of bytes that have been read by a reading function
   bufwritten: usize, // number of bytes that have been writtten by a writing function
+  bufmode: BufferMode,
   ps: mbstate_t,
   flags: FileFlags,
   orientation: Option<FileOrientation>,
@@ -415,11 +417,13 @@ impl FileHandle {
     Ok(Self {
       inner,
       initial: [0],
-      bufmode,
+      ungetbuf: [0; stdlib::constants::MB_LEN_MAX],
+      ungetclen: 0,
       buf,
       bufpos: 0,
       bufread: 0,
       bufwritten: if matches!(bufmode, BufferMode::None) { 0 } else { buflen },
+      bufmode,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -448,11 +452,13 @@ impl FileHandle {
     Self {
       inner,
       initial: [0],
-      bufmode,
+      ungetbuf: [0; stdlib::constants::MB_LEN_MAX],
+      ungetclen: 0,
       buf,
       bufpos: 0,
       bufread: 0,
       bufwritten: if matches!(bufmode, BufferMode::None) { 0 } else { buflen },
+      bufmode,
       ps: mbstate_t::new(),
       flags,
       orientation: None,
@@ -633,6 +639,7 @@ impl FileHandle {
         }
       }
 
+      self.ungetclen = 0;
       self.bufpos = 0;
       self.bufread = 0;
       self.prev_op = None;
@@ -755,6 +762,7 @@ impl FileHandle {
       }
     }
 
+    self.ungetclen = 0;
     self.bufmode = mode;
     self.bufpos = 0;
     self.bufread = 0;
@@ -778,6 +786,7 @@ impl FileHandle {
 
     self.inner.seek_impl(offset, whence)?;
 
+    self.ungetclen = 0;
     self.bufpos = 0;
     self.bufread = 0;
     self.bufwritten =
@@ -893,6 +902,30 @@ impl FileHandle {
     }
   }
 
+  fn purge_unget_chars(
+    &mut self,
+    n: usize
+  ) {
+    debug_assert!(n <= self.ungetclen);
+
+    self.ungetbuf.copy_within(n..self.ungetclen, 0);
+    self.ungetclen -= n;
+  }
+
+  #[inline]
+  fn consume_from_unget(
+    &mut self,
+    dst: &mut [u8]
+  ) -> usize {
+    let n = dst.len().min(self.ungetclen);
+
+    dst[..n].copy_from_slice(&self.ungetbuf[..n]);
+
+    self.purge_unget_chars(n);
+
+    n
+  }
+
   #[inline]
   pub fn read(
     &mut self,
@@ -917,7 +950,7 @@ impl FileHandle {
       return Err(IOError::EndOfFile);
     }
 
-    if !self.flags.can_read() {
+    if !self.readable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -933,6 +966,13 @@ impl FileHandle {
 
     let mut out = unsafe { slice::from_raw_parts_mut(buffer, total) };
     let mut resid = out.len();
+
+    if self.ungetclen > 0 {
+      let n = self.consume_from_unget(&mut out[..resid]);
+
+      resid -= n;
+      out = &mut out[n..];
+    }
 
     if self.bufmode == BufferMode::None &&
       !buffer.is_null() &&
@@ -997,7 +1037,7 @@ impl FileHandle {
 
   #[inline]
   pub fn getc(&mut self) -> Result<u8, IOError> {
-    if !self.flags.can_read() {
+    if !self.readable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1005,6 +1045,14 @@ impl FileHandle {
     self.wide(-1);
 
     self.prev_op = Some(FileOp::Read);
+
+    if self.ungetclen > 0 {
+      let mut b = [0u8; 1];
+
+      self.consume_from_unget(&mut b);
+
+      return Ok(b[0]);
+    }
 
     if self.bufread == 0 {
       self.refill()?;
@@ -1029,7 +1077,7 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    if !self.flags.can_read() {
+    if !self.readable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1042,6 +1090,24 @@ impl FileHandle {
 
     let mut s = unsafe { slice::from_raw_parts_mut(buf, sz) };
     let mut n = sz - 1;
+
+    while self.ungetclen > 0 && n != 0 {
+      let available = self.ungetclen.min(n);
+
+      let newline = self.ungetbuf[..available].iter().position(|&c| c == b'\n');
+
+      let len = newline.map_or(available, |pos| pos + 1);
+
+      self.consume_from_unget(&mut s[..len]);
+
+      s = &mut s[len..];
+      n -= len;
+
+      if newline.is_some() {
+        s[0] = b'\0';
+        return Ok(buf);
+      }
+    }
 
     while n != 0 {
       if self.bufread == 0 {
@@ -1094,18 +1160,14 @@ impl FileHandle {
     &mut self,
     c: i32
   ) -> Result<u8, IOError> {
-    if c == stdio::constants::EOF || self.writing() || self.bufpos == 0 {
+    if c == stdio::constants::EOF || self.writing() || self.ungetclen != 0 {
       return Err(IOError::EndOfFile);
     }
 
     let c = c as u8;
 
-    let buffer = self.buf.as_mut_slice();
-
-    self.bufpos -= 1;
-    self.bufread += 1;
-
-    buffer[self.bufpos] = c;
+    self.ungetbuf[0] = c;
+    self.ungetclen = 1;
 
     self.eof = false;
 
@@ -1114,7 +1176,7 @@ impl FileHandle {
 
   #[inline]
   pub fn getwc(&mut self) -> Result<u32, IOError> {
-    if !self.flags.can_read() {
+    if !self.readable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1123,7 +1185,7 @@ impl FileHandle {
 
     self.prev_op = Some(FileOp::Read);
 
-    if self.bufread == 0 {
+    if self.bufread == 0 && self.ungetclen == 0 {
       self.refill()?;
     }
 
@@ -1135,11 +1197,14 @@ impl FileHandle {
     loop {
       let buffer = self.buf.as_slice();
 
-      let conv = (ctype.converter.mbtoc32)(
-        &mut wc,
-        &buffer[self.bufpos..self.bufpos + self.bufread],
-        &mut self.ps
-      );
+      let need_purge_unget = self.ungetclen > 0;
+      let input = if need_purge_unget {
+        &self.ungetbuf[..self.ungetclen]
+      } else {
+        &buffer[self.bufpos..self.bufpos + self.bufread]
+      };
+
+      let conv = (ctype.converter.mbtoc32)(&mut wc, input, &mut self.ps);
 
       if conv == -1 {
         self.err = true;
@@ -1154,13 +1219,21 @@ impl FileHandle {
           | Err(e) => return Err(e)
         };
       } else if conv == 0 {
-        self.bufpos += 1;
-        self.bufread -= 1;
+        if need_purge_unget {
+          self.purge_unget_chars(1);
+        } else {
+          self.bufpos += 1;
+          self.bufread -= 1;
+        }
         return Ok(0);
       } else {
         let conv = conv as usize;
-        self.bufpos += conv;
-        self.bufread -= conv;
+        if need_purge_unget {
+          self.purge_unget_chars(conv);
+        } else {
+          self.bufpos += conv;
+          self.bufread -= conv;
+        }
         return Ok(wc);
       }
     }
@@ -1176,7 +1249,7 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    if !self.flags.can_read() {
+    if !self.readable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1222,7 +1295,7 @@ impl FileHandle {
     &mut self,
     wc: u32
   ) -> Result<u32, IOError> {
-    if wc == wchar::constants::WEOF || self.writing() || self.bufpos == 0 {
+    if wc == wchar::constants::WEOF || self.writing() || self.ungetclen != 0 {
       return Err(IOError::EndOfFile);
     }
 
@@ -1232,22 +1305,19 @@ impl FileHandle {
     let mut buffer = [0u8; stdlib::constants::MB_LEN_MAX];
 
     let result = (ctype.converter.c32tomb)(&mut buffer, wc);
-    if result < 0 {
+    if result <= 0 {
       self.err = true;
       return Err(IOError::EndOfFile);
     }
 
     let len = result as usize;
 
-    if len > self.bufpos {
+    if len > self.ungetbuf.len() {
       return Err(IOError::EndOfFile);
     }
 
-    self.bufpos -= len;
-    self.bufread += len;
-
-    let buf = self.buf.as_mut_slice();
-    buf[self.bufpos..self.bufpos + len].copy_from_slice(&buffer[..len]);
+    self.ungetbuf[..len].copy_from_slice(&buffer[..len]);
+    self.ungetclen = len;
 
     self.eof = false;
 
@@ -1287,9 +1357,24 @@ impl FileHandle {
       return Err(IOError::Errno(errno::EINVAL));
     }
 
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
+    }
+
+    if self.prev_op != Some(FileOp::Write) {
+      if self.prev_op == Some(FileOp::Read) {
+        self.err = false;
+        self.bufpos = 0;
+        self.bufpos = 0;
+      }
+
+      self.bufwritten =
+        if matches!(self.bufmode, BufferMode::Full | BufferMode::Line) {
+          self.buf.capacity()
+        } else {
+          0
+        };
     }
 
     self.prev_op = Some(FileOp::Write);
@@ -1421,7 +1506,7 @@ impl FileHandle {
     &mut self,
     ch: u8
   ) -> Result<u8, IOError> {
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1437,7 +1522,7 @@ impl FileHandle {
     &mut self,
     s: &CStr
   ) -> Result<(), IOError> {
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1456,7 +1541,7 @@ impl FileHandle {
   ) -> Result<(), IOError> {
     const NEWLINE: u8 = b'\n';
 
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1476,7 +1561,7 @@ impl FileHandle {
     &mut self,
     ch: u32
   ) -> Result<u32, IOError> {
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }
@@ -1504,7 +1589,7 @@ impl FileHandle {
     &mut self,
     s: &[u32]
   ) -> Result<(), IOError> {
-    if !self.flags.can_write() {
+    if !self.writeable() {
       self.err = true;
       return Err(IOError::Errno(errno::EBADF));
     }

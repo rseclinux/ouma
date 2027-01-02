@@ -541,7 +541,7 @@ TEST(getlocalename_l, good)
     "en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/de_DE.UTF-8",
     rs_getlocalename_l(RS_LC_ALL, new_locale));
 
-  ASSERT_STREQ(rs_setlocale(RS_LC_ALL, "C"), "C");
+  REVERT_TO_C_LOCALE();
   ASSERT_STREQ(rs_getlocalename_l(RS_LC_ALL, RS_LC_GLOBAL_LOCALE), "C");
   ASSERT_STREQ(rs_getlocalename_l(RS_LC_CTYPE, RS_LC_GLOBAL_LOCALE), "C");
 
@@ -761,8 +761,7 @@ TEST(setlocale, good)
 
 TEST(uselocale, example)
 {
-  ASSERT_STREQ(rs_setlocale(RS_LC_ALL, "C"), "C");
-  rs_uselocale(RS_LC_GLOBAL_LOCALE);
+  REVERT_TO_C_LOCALE();
 
   ouma_locale_t original = rs_uselocale(nullptr);
   ASSERT_NE(original, nullptr);

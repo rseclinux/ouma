@@ -3,8 +3,7 @@ use {
   crate::support::{
     locale::ctype::CtypeObject,
     traits::char::{CharToAscii, CharToUnicode, get_ascii_char_with_index}
-  },
-  core::mem
+  }
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -61,14 +60,10 @@ where
   let mut has_number = false;
   let mut has_overflow = false;
 
-  while let Some(c) = CharToUnicode::get_unicode_char(src, index) &&
+  while let Some(c) = T::get_unicode_char(src, index) &&
     (ctype.casemap.isspace)(c as u32)
   {
-    if mem::size_of::<T>() == mem::size_of::<u32>() {
-      index += 1;
-    } else {
-      index += c.len_utf8();
-    }
+    index += T::unicode_char_size(c);
   }
 
   let mut negative = false;

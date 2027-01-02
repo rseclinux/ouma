@@ -17,7 +17,7 @@ use {
       }
     }
   },
-  core::{ffi::VaList, mem, ptr},
+  core::{ffi::VaList, ptr},
   num_traits::ConstZero
 };
 
@@ -212,11 +212,7 @@ pub fn inner_scanf<T: Consumer>(
               return Err(FormatError::BadMatch);
             }
 
-            if mem::size_of::<T::FormatChar>() == mem::size_of::<u32>() {
-              index += 1;
-            } else {
-              index += ch.len_utf8();
-            }
+            index += T::FormatChar::unicode_char_size(ch);
           }
         }
 

@@ -30,7 +30,6 @@ use {
       float::{Float, FloatBits}
     }
   },
-  core::mem,
   num_traits::{Bounded, One, PrimInt, Zero}
 };
 
@@ -770,14 +769,10 @@ pub fn strtofloat<
 
   let decimal_point: char = numeric.get_decimal_point().unwrap_or('.');
 
-  while let Some(c) = CharToUnicode::get_unicode_char(src, index) &&
+  while let Some(c) = T::get_unicode_char(src, index) &&
     (ctype.casemap.isspace)(c as u32)
   {
-    if mem::size_of::<T>() == mem::size_of::<u32>() {
-      index += 1;
-    } else {
-      index += c.len_utf8();
-    }
+    index += T::unicode_char_size(c);
   }
 
   let negative = if let Some(c) = get_ascii_char_with_index(src, index) &&

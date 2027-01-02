@@ -14,8 +14,7 @@ use {
       get_ascii_char,
       get_ascii_char_with_index
     }
-  },
-  core::mem
+  }
 };
 
 const MAX_NUM_DIGITS: usize = 2048; // Enough size to round trip with Ryu
@@ -151,14 +150,10 @@ impl HPD {
     let mut digits = [0u8; MAX_NUM_DIGITS];
     let mut trunc = false;
 
-    while let Some(c) = CharToUnicode::get_unicode_char(src, current) &&
+    while let Some(c) = T::get_unicode_char(src, current) &&
       (ctype.casemap.isspace)(c as u32)
     {
-      if mem::size_of::<T>() == mem::size_of::<u32>() {
-        current += 1;
-      } else {
-        current += c.len_utf8();
-      }
+      current += T::unicode_char_size(c);
     }
 
     if let Some(ch) = get_ascii_char_with_index(src, current) &&

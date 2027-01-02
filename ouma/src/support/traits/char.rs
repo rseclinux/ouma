@@ -45,6 +45,8 @@ pub trait CharToUnicode: Sized {
     s: &[Self],
     index: usize
   ) -> Option<char>;
+
+  fn unicode_char_size(ch: char) -> usize;
 }
 
 impl CharToUnicode for u8 {
@@ -88,6 +90,11 @@ impl CharToUnicode for u8 {
 
     encoded.chars().nth(0)
   }
+
+  #[inline]
+  fn unicode_char_size(ch: char) -> usize {
+    ch.len_utf8()
+  }
 }
 
 impl CharToUnicode for u32 {
@@ -97,6 +104,11 @@ impl CharToUnicode for u32 {
     index: usize
   ) -> Option<char> {
     char::from_u32(s.get(index).copied()?)
+  }
+
+  #[inline]
+  fn unicode_char_size(_: char) -> usize {
+    1
   }
 }
 

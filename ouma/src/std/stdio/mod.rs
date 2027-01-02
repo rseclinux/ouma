@@ -598,6 +598,7 @@ pub extern "C" fn rs_puts(s: *const c_char) -> c_int {
   }
 }
 
+#[unsafe(no_mangle)]
 pub extern "C" fn rs_putw(
   w: c_int,
   stream: *mut FILE
@@ -628,7 +629,7 @@ pub extern "C" fn rs_putw(
   stream.unlock();
 
   match result {
-    | Ok(result) => c_int::try_from(result).unwrap_or(c_int::MAX),
+    | Ok(_) => 0,
     | Err(e) => {
       if let Some(err) = e.get_errno() {
         errno::set_errno(err);

@@ -25,6 +25,10 @@ extern "C"
   do {                                                                         \
     ASSERT_EQ(rs_errno, 0);                                                    \
   } while (0)
+#define ASSERT_ERRNO_FAILURE()                                                 \
+  do {                                                                         \
+    ASSERT_NE(rs_errno, 0);                                                    \
+  } while (0)
 #define ASSERT_ERRNO_EQ(e)                                                     \
   do {                                                                         \
     ASSERT_EQ(rs_errno, e);                                                    \

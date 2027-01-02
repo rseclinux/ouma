@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cerrno>
+#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -1074,6 +1075,229 @@ TEST(ungetc, example)
   ASSERT_EQ(EOF, rs_ungetc('1', file));
 
   ASSERT_EQ(0, rs_fclose(file));
+
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(ungetc, success)
+{
+  RS_FILE* fp = rs_fopen(path, "w+");
+  ASSERT_TRUE(fp);
+  ASSERT_EQ('a', rs_ungetc('a', fp));
+  ASSERT_EQ('a', rs_getc(fp));
+  ASSERT_EQ(EOF, rs_getc(fp));
+  ASSERT_EQ(0, rs_fclose(fp));
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(fputc, out)
+{
+  int result;
+
+  constexpr char simple[] = "A simple string written to stdout\n";
+  for (const char& c : simple) {
+    if (!c)
+      break;
+    result = rs_putchar(c);
+    EXPECT_EQ(result, static_cast<int>(static_cast<unsigned char>(c)));
+  }
+
+  constexpr char more[] = "A simple string written to stderr\n";
+  for (const char& c : more) {
+    if (!c)
+      break;
+    result = rs_fputc(c, reinterpret_cast<RS_FILE*>(rs_stderr));
+    EXPECT_GE(result, 0);
+  }
+}
+
+TEST(fputc, returns_unsigned_byte)
+{
+  EXPECT_EQ(rs_fputc(0xff, reinterpret_cast<RS_FILE*>(rs_stderr)), 0xff);
+}
+
+TEST(fputs, example)
+{
+  int result;
+
+  constexpr char simple[] = "A simple string written to stdout\n";
+  result = rs_fputs(simple, reinterpret_cast<RS_FILE*>(rs_stdout));
+  EXPECT_GE(result, 0);
+
+  constexpr char more[] = "A simple string written to stderr\n";
+  result = rs_fputs(more, reinterpret_cast<RS_FILE*>(rs_stderr));
+  EXPECT_GE(result, 0);
+}
+
+TEST(putw_getw, example)
+{
+  constexpr int R = INT_MAX - 42;
+
+  {
+    RS_FILE* f = rs_fopen(path, "w+");
+    ASSERT_TRUE(f);
+
+    ASSERT_EQ(rs_putw(R, f), 0);
+    ASSERT_EQ(rs_fclose(f), 0);
+  }
+
+  {
+    RS_FILE* f = rs_fopen(path, "r");
+    ASSERT_TRUE(f);
+
+    ASSERT_EQ(rs_getw(f), R);
+    ASSERT_EQ(rs_fclose(f), 0);
+  }
+
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(fscanf, example)
+{
+  RS_FILE* file = rs_fopen(path, "w");
+  ASSERT_FALSE(file == nullptr);
+
+  constexpr char sample_contents[] =
+    "fe80000000000000adaf264669baa4c7 02 40 20 80     ens4\n"
+    "00000000000000000000000000000001 01 80 10 80       lo\n";
+  constexpr char entry_format[] =
+    "%4s%4s%4s%4s%4s%4s%4s%4s %08x %02x %02x %02x %20s\n";
+
+  ASSERT_EQ(sizeof(sample_contents) - 1,
+            rs_fwrite(sample_contents, 1, sizeof(sample_contents) - 1, file));
+  ASSERT_EQ(0, rs_fclose(file));
+
+  file = rs_fopen(path, "r");
+  ASSERT_FALSE(file == nullptr);
+
+  char addr6p[8][5];
+  int if_idx, prefix, scope, dad_status;
+  char devname[21];
+
+  int ret = rs_fscanf(file,
+                      entry_format,
+                      addr6p[0],
+                      addr6p[1],
+                      addr6p[2],
+                      addr6p[3],
+                      addr6p[4],
+                      addr6p[5],
+                      addr6p[6],
+                      addr6p[7],
+                      &if_idx,
+                      &prefix,
+                      &scope,
+                      &dad_status,
+                      devname);
+  ASSERT_EQ(ret, 13);
+  EXPECT_STREQ(addr6p[0], "fe80");
+  EXPECT_STREQ(addr6p[1], "0000");
+  EXPECT_STREQ(addr6p[2], "0000");
+  EXPECT_STREQ(addr6p[3], "0000");
+  EXPECT_STREQ(addr6p[4], "adaf");
+  EXPECT_STREQ(addr6p[5], "2646");
+  EXPECT_STREQ(addr6p[6], "69ba");
+  EXPECT_STREQ(addr6p[7], "a4c7");
+  EXPECT_EQ(if_idx, 2);
+  EXPECT_EQ(prefix, 64);
+  EXPECT_EQ(scope, 32);
+  EXPECT_EQ(dad_status, 128);
+  EXPECT_STREQ(devname, "ens4");
+
+  ret = rs_fscanf(file,
+                  entry_format,
+                  addr6p[0],
+                  addr6p[1],
+                  addr6p[2],
+                  addr6p[3],
+                  addr6p[4],
+                  addr6p[5],
+                  addr6p[6],
+                  addr6p[7],
+                  &if_idx,
+                  &prefix,
+                  &scope,
+                  &dad_status,
+                  devname);
+  ASSERT_EQ(ret, 13);
+  for (int i = 0; i < 7; i++)
+    EXPECT_STREQ(addr6p[i], "0000");
+  EXPECT_STREQ(addr6p[7], "0001");
+  EXPECT_EQ(if_idx, 1);
+  EXPECT_EQ(prefix, 128);
+  EXPECT_EQ(scope, 16);
+  EXPECT_EQ(dad_status, 128);
+  EXPECT_STREQ(devname, "lo");
+
+  ret = rs_fscanf(file,
+                  entry_format,
+                  addr6p[0],
+                  addr6p[1],
+                  addr6p[2],
+                  addr6p[3],
+                  addr6p[4],
+                  addr6p[5],
+                  addr6p[6],
+                  addr6p[7],
+                  &if_idx,
+                  &prefix,
+                  &scope,
+                  &dad_status,
+                  devname);
+  EXPECT_EQ(ret, EOF);
+  EXPECT_NE(rs_feof(file), 0);
+  EXPECT_EQ(rs_ferror(file), 0);
+
+  ASSERT_EQ(rs_fclose(file), 0);
+
+  ASSERT_EQ(unlink(path), 0);
+}
+
+TEST(fprintf, example)
+{
+  RS_FILE* file = rs_fopen(path, "w");
+  ASSERT_FALSE(file == nullptr);
+
+  int written;
+
+  constexpr char simple[] = "A simple string with no conversions.\n";
+  written = rs_fprintf(file, simple);
+  EXPECT_EQ(written, 37);
+
+  constexpr char numbers[] = "1234567890\n";
+  written = rs_fprintf(file, "%s", numbers);
+  EXPECT_EQ(written, 11);
+
+  constexpr char format_more[] = "%s and more\n";
+  constexpr char short_numbers[] = "1234";
+  written = rs_fprintf(file, format_more, short_numbers);
+  EXPECT_EQ(written, 14);
+
+  ASSERT_EQ(0, rs_fclose(file));
+
+  file = rs_fopen(path, "r");
+  ASSERT_FALSE(file == nullptr);
+
+  char data[50];
+  ASSERT_EQ(rs_fread(data, 1, sizeof(simple) - 1, file), sizeof(simple) - 1);
+  data[sizeof(simple) - 1] = '\0';
+  ASSERT_STREQ(data, simple);
+  ASSERT_EQ(rs_fread(data, 1, sizeof(numbers) - 1, file), sizeof(numbers) - 1);
+  data[sizeof(numbers) - 1] = '\0';
+  ASSERT_STREQ(data, numbers);
+  ASSERT_EQ(
+    rs_fread(data, 1, sizeof(format_more) + sizeof(short_numbers) - 4, file),
+    sizeof(format_more) + sizeof(short_numbers) - 4);
+  data[sizeof(format_more) + sizeof(short_numbers) - 4] = '\0';
+  ASSERT_STREQ(data, "1234 and more\n");
+
+  ASSERT_EQ(rs_ferror(file), 0);
+
+  written = rs_fprintf(file, "Writing to a read only file should fail.");
+  EXPECT_LT(written, 0);
+  ASSERT_ERRNO_FAILURE();
+
+  ASSERT_EQ(rs_fclose(file), 0);
 
   ASSERT_EQ(unlink(path), 0);
 }
